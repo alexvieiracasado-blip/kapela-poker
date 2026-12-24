@@ -283,7 +283,7 @@ class Game {
     if (old !== undefined) { const p = S.seats[old]; p.away = false; p.online = true; Object.assign(p, { name: info.name, ava: info.ava, flag: info.flag, color: info.color }); return old; }
     const i = S.seats.indexOf(null);
     if (i < 0) return -1;
-    let name = info.name, k = 2; while (this.idx((p) => p.name === name).length) name = info.name + ' ' + k++;
+    let name = info.name, k = 2; while (this.idx((p) => p.name === name && !p.removed).length) name = info.name + ' ' + k++;
     const inPlay = S.phase !== 'lobby' && S.phase !== 'over';
     const canPlay = !inPlay || S.cfg.mode === 'cash' || this.reentryOpen();
     const p = S.seats[i] = {
@@ -299,12 +299,20 @@ class Game {
     const c = this.S.cfg; p.stack = c.chips; p.busted = false; p.out = false; p.entries++; p.bank = T_BANK; p.bounty = c.mode === 'bounty' ? c.buyin / 2 : 0;
     if (this.S.phase !== 'lobby') this.S.entries++; p.st.net -= c.chips;
   }
-  leave(i, now) {
-    const S = this.S, p = S.seats[i]; if (!p) return;
-    p.away = true; p.online = false;
-    if (S.phase === 'lobby' || S.phase === 'over' || !p.inHand && (!this.trn || p.out || p.busted)) S.seats[i] = null;
-    else if (!this.trn) p.leaving = true;
-    if (S.turn === i && S.phase === 'bet') this.act(i, 'auto', 0, now);
+  /* tira de vez: some da mesa na hora; o que já apostou fica no pote */
+  remove(i, now) {
+    const S = this.S, p = S.seats[i]; if (!p || p.removed) return false;
+    const run = S.phase === 'bet' || S.phase === 'collect';
+    this.log(`${p.name} saiu da mesa`);
+    if (!run || !p.inHand) {
+      if (this.trn && !['lobby', 'over'].includes(S.phase) && !p.out && p.stack > 0) S.places.push({ name: p.name, place: this.idx((q) => q.stack > 0).length });
+      S.seats[i] = null; return true;
+    }
+    const mine = S.turn === i, t = S.paused ? S.pauseAt : now, last = !p.folded && this.live().length === 1;
+    if (last && this.trn) S.places.push({ name: p.name, place: this.idx((q) => q.stack > 0 || q === p).length });
+    Object.assign(p, { removed: true, pid: 'saiu-' + p.pub, online: false, away: true, bot: false, folded: !last, stack: 0, show: [false, false] });
+    if (S.phase === 'bet' && (mine || this.live().length === 1)) { S.turn = -1; this.advance(i, t); } else if (S.runout && this.live().length > 1) this.calcEq();
+    return true;
   }
   start(now) {
     const S = this.S; if (this.idx((p) => p.stack > 0).length < 2) return false;
@@ -326,7 +334,7 @@ class Game {
   deal(now) {
     const S = this.S, c = S.cfg;
     S.next = null; S.board = []; S.rabbit = []; S.turn = -1; S.runout = false;
-    S.seats.forEach((p, i) => { if (p && p.leaving) S.seats[i] = null; });
+    S.seats.forEach((p, i) => { if (p && p.removed) S.seats[i] = null; });
     if (this.trn && c.mins) while (now >= S.levelAt) { S.level++; S.levelAt += c.mins * 60000; this.log(`Blinds sobem: ${this.blinds().sb}/${this.blinds().bb}`); }
     this.each((p) => { Object.assign(p, { bet: 0, total: 0, cards: [], inHand: false, folded: false, allin: false, acted: false, last: '', win: 0, eq: undefined, hn: '', show: [false, false], f: {} }); if (p.stack <= 0) p.busted = true; });
     const alive = this.idx((p) => p.stack > 0);
@@ -516,7 +524,7 @@ class Game {
       nxt: levelOf(S.cfg, S.level + 1), pot: this.pot(), left: S.turn >= 0 ? Math.max(0, S.deadline - t) : 0, turnLen: S.turnLen || T_ACT, bankOn: S.bankOn, paused: S.paused, me, nr: S.nr,
       legal: me >= 0 ? this.legal(me) : null, prizes: this.prizes(), entries: S.entries, spin: S.spin, final: S.final, log: S.log.slice(-60), isBomb: S.isBomb, bombNext: S.bombNext, runout: !!S.runout && ['collect', 'end'].includes(S.phase), ko: S.ko, best: S.best, bigPot: S.bigPot,
       waitLeft: S.phase === 'wait' && S.waitTo ? Math.max(0, S.waitTo - t) : 0, gid: S.gid,
-      seats: S.seats.map((p, i) => p && {
+      seats: S.seats.map((p, i) => p && p.removed ? null : p && {
         pub: p.pub, name: p.name, ava: p.ava, color: p.color, flag: p.flag, bot: p.bot, stack: p.stack, bet: p.bet, inHand: p.inHand, folded: p.folded, allin: p.allin, last: p.last, bounty: p.bounty, won: p.won, entries: p.entries, busted: p.busted, out: p.out,
         away: p.away, bank: p.bank, win: p.win, hn: i === me || p.show[0] && p.show[1] ? p.hn : '', eq: S.runout ? p.eq : undefined, st: p.st, place: p.place, wantStr: i === me ? p.wantStr : undefined,
         cards: p.cards.map((c, k) => i === me || p.show[k] ? c : -1), show: p.show,
@@ -810,7 +818,7 @@ function hostNet(id, pw, tries = 0) {
           c.pid = inf.pid; if (!conns.includes(c)) conns.push(c); const s = G.sit(inf);
           if (s >= 0 && okPhoto(m.photo)) photos[G.S.seats[s].pub] = m.photo;
           mergeSeason(m.season); conns.forEach((x) => x.open && (x.send(photoMsg()), x.send({ t: 'season', s: season }))); cast();
-        } else if (m.t === 'p') c.send({ t: 'q' }); else if (m.t === 'bye' && c.pid) { const i = seatOf(c.pid); c.pid = null; if (i >= 0) G.leave(i, Date.now()); drop(c); cast(); } else if (c.pid) doIt(c.pid, m);
+        } else if (m.t === 'p') c.send({ t: 'q' }); else if (m.t === 'bye' && c.pid) { const i = seatOf(c.pid); c.pid = null; if (i >= 0) G.remove(i, Date.now()); drop(c); cast(); } else if (c.pid) doIt(c.pid, m);
       });
       c.on('close', () => { if (G) { drop(c); cast(); } });
     });
@@ -906,9 +914,10 @@ const A = {
   menu() {
     const my = V.seats[V.me], run = !['lobby', 'over'].includes(V.phase); open('Menu', `<div class="menu"><button class="btn" data-a="rank">Ranking</button><button class="btn" data-a="sum">Resumo da noite</button>${V.cfg.mode !== 'cash' ? '<button class="btn" data-a="str8">Estrutura de blinds</button>' : ''}<button class="btn" data-a="log">Histórico</button><button class="btn" data-a="prefs">Configurações</button>${net ? '<button class="btn" data-a="invite">Convidar</button>' : ''}${my && run && !my.away ? '<button class="btn" data-a="off">Ficar offline</button>' : ''}</div>${G ? `<h3>Dono da mesa</h3><div class="menu">${run ? `<button class="btn" data-a="pause">${V.paused ? 'Continuar' : 'Pausar'}</button><button class="btn" data-a="bomb">Bomb pot agora</button>` : ''}<button class="btn" data-a="cfg">Ajustes da mesa</button><button class="btn" data-a="kick">Tirar jogador</button></div>` : ''}<button class="btn pri" data-a="leave">${G && net ? 'Encerrar a mesa' : 'Sair da mesa'}</button>`);
   },
-  kick() { open('Tirar jogador', `<div class="menu">${V.seats.map((p, i) => p && i !== V.me ? `<button class="btn" data-a="kick2" data-i="${i}">${E(p.name)}</button>` : '').join('')}</div>`); },
-  kick2(d) { const p = G.S.seats[d.i]; if (p) { conns.filter((c) => c.pid === p.pid).forEach((c) => { c.send({ t: 'no', why: 'O dono da mesa tirou você.' }); c.pid = null; setTimeout(() => c.close(), 400); }); p.bot = false; G.leave(+d.i, Date.now()); } cast(); close(); },
-  leave() { open(G && net ? 'Encerrar a mesa?' : 'Sair da mesa?', `<p>${G && net ? 'O jogo acaba para todo mundo.' : 'Você volta para a tela inicial.'}</p><div class="row"><button class="btn" data-a="x">Continuar jogando</button><button class="btn pri" data-a="leave2">${G && net ? 'Encerrar' : 'Sair'}</button></div>`); },
+  kick() { open('Tirar jogador', `<div class="menu">${V.seats.map((p, i) => p && i !== V.me ? `<button class="btn" data-a="kick2" data-k="${E(p.pub)}">${E(p.name)}${p.away && !p.bot ? ' (offline)' : ''}</button>` : '').join('')}</div>`); },
+  kick2(d) { const p = V.seats.find((q) => q && q.pub === d.k); if (!p) return close(); open(`Tirar ${E(p.name)}?`, `<p style="margin:0">Sai da mesa agora e o lugar fica livre. O que já apostou nesta mão continua no pote.</p><div class="row"><button class="btn" data-a="x">Cancelar</button><button class="btn pri" data-a="kick3" data-k="${E(p.pub)}">Tirar da mesa</button></div>`); },
+  kick3(d) { const i = G.S.seats.findIndex((q) => q && q.pub === d.k), p = G.S.seats[i]; if (p && p.pid !== me.pid) { conns.filter((c) => c.pid === p.pid).forEach((c) => { if (c.open) c.send({ t: 'no', why: 'O dono da mesa tirou você.' }); c.pid = null; setTimeout(() => drop(c), 400); }); G.remove(i, Date.now()); delete photos[p.pub]; toast(`${p.name} saiu da mesa.`); } close(); cast(); },
+  leave() { open(G && net ? 'Encerrar a mesa?' : 'Sair da mesa?', `<p>${G && net ? 'O jogo acaba para todo mundo.' : 'Você libera o seu lugar e perde as fichas desta partida.'}</p><div class="row"><button class="btn" data-a="x">Continuar jogando</button><button class="btn pri" data-a="leave2">${G && net ? 'Encerrar' : 'Sair'}</button></div>`); },
   leave2() { if (G) { conns.forEach((c) => c.open && c.send({ t: 'end' })); if (net) { clearTimeout(saveT); set('host', null); } } else if (net?.c?.open) net.c.send({ t: 'bye' }); const n = net; net = null; const g = G; G = null; setTimeout(() => n?.pr?.destroy(), 500); clearInterval(n?.iv); quit(); },
   invite() { open('Convidar', `<p style="white-space:pre-line;overflow-wrap:anywhere;margin:0">${E(invite())}</p><div class="row"><button class="btn pri" data-a="copy">Copiar convite</button><a class="btn" style="text-decoration:none;color:inherit;text-align:center" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(invite())}">Mandar no WhatsApp</a></div>`); },
   async copy() { try { await navigator.clipboard.writeText(invite()); toast('Convite copiado.'); } catch { toast('Não consegui copiar. Selecione o texto.'); } },
@@ -916,7 +925,7 @@ const A = {
   log() { open('Histórico', `<div class="log">${[...V.log].reverse().map((x) => x[0] === '—' ? `<b>${E(x)}</b>` : E(x)).join('<br>') || 'As jogadas aparecem aqui.'}</div>`); },
   str8() { open('Estrutura de blinds', `<table><tr><th>Nível</th><th>Blinds</th><th>Ante</th></tr>${[...Array(16).keys()].map((n) => { const l = levelOf(V.cfg, n); return `<tr class="${n === V.level ? 'hl' : ''}"><td>${n + 1}</td><td>${num(l.sb, 0)}/${num(l.bb, 0)}</td><td>${num(l.ante, 0)}</td></tr>`; }).join('')}</table><p class="note">${V.cfg.mins} minutos por nível.</p>`); },
   sum() { const s = V.seats.filter(Boolean); open('Resumo da noite', `<p style="margin:0">Maior pote: ${V.bigPot ? `${num(V.bigPot.a, 0)} para ${E(V.bigPot.name)}` : 'ainda não houve'}<br>Melhor mão: ${V.best ? `${E(V.best.hand)}, ${E(V.best.name)}` : 'ainda não houve'}</p><table><tr><th>Jogador</th><th>Ganhas</th><th>Elim.</th>${V.cfg.mode === 'bounty' ? '<th>Recomp.</th>' : ''}<th>Entradas</th></tr>${s.map((p) => `<tr><td>${E(p.name)}</td><td>${p.st.wins}</td><td>${p.st.kos}</td>${V.cfg.mode === 'bounty' ? `<td>${num(p.won, 2)}</td>` : ''}<td>${p.entries}</td></tr>`).join('')}</table>`); },
-  hud(d) { const p = V.seats[d.i], s = p.st, k = p.name.toLowerCase(), t = tags[k] || {}; open(E(p.name), `<div class="hudg">${[['VPIP', stat(s, 'vpip') + '%'], ['PFR', stat(s, 'pfr') + '%'], ['3-bet', stat(s, 'tb') + '%'], ['Agressão', s.call ? num(s.agg / s.call) : s.agg], ['Mãos', s.h], ['Ganhas', s.wins], ['Elim.', s.kos], ['Entradas', p.entries]].map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join('')}</div><h3>Cor da placa</h3><div class="dots">${Object.entries(TAGC).map(([c, x]) => `<button data-a="tag" data-k="${c}" data-i="${d.i}" style="background:${x}" class="${(t.c || 'v') === c ? 'on' : ''}" aria-label="${TAGN[c]}"></button>`).join('')}</div><label class="f">Nota (só você vê)<input class="in" id="note" data-note="${E(k)}" maxlength="200" value="${E(t.n || '')}"></label>`); },
+  hud(d) { const p = V.seats[d.i], s = p.st, k = p.name.toLowerCase(), t = tags[k] || {}; open(E(p.name), `<div class="hudg">${[['VPIP', stat(s, 'vpip') + '%'], ['PFR', stat(s, 'pfr') + '%'], ['3-bet', stat(s, 'tb') + '%'], ['Agressão', s.call ? num(s.agg / s.call) : s.agg], ['Mãos', s.h], ['Ganhas', s.wins], ['Elim.', s.kos], ['Entradas', p.entries]].map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join('')}</div><h3>Cor da placa</h3><div class="dots">${Object.entries(TAGC).map(([c, x]) => `<button data-a="tag" data-k="${c}" data-i="${d.i}" style="background:${x}" class="${(t.c || 'v') === c ? 'on' : ''}" aria-label="${TAGN[c]}"></button>`).join('')}</div><label class="f">Nota (só você vê)<input class="in" id="note" data-note="${E(k)}" maxlength="200" value="${E(t.n || '')}"></label>${G && +d.i !== V.me ? `<button class="btn pri" data-a="kick2" data-k="${E(p.pub)}">Tirar da mesa</button>` : ''}`); },
   tag(d) { const n = V.seats[d.i].name.toLowerCase(); tags[n] = { ...tags[n], c: d.k }; set('tags', tags); A.hud(d); render(); },
   chat() { open('Mandar para a mesa', `<div class="dots">${['😂', '😎', '😭', '🤬', '🔥', '👏', '🤡', '🙏', '💸', '🐟'].map((x) => `<button data-a="say" data-x="${x}">${x}</button>`).join('')}</div><div class="menu">${['Boa mão!', 'Que sorte!', 'Blefou?', 'Joga logo!', 'Paga pra ver', 'All-in!'].map((x) => `<button class="btn" data-a="say" data-x="${x}">${x}</button>`).join('')}</div><form class="row" id="cf"><input class="in" id="ct" maxlength="60" placeholder="Escreva uma mensagem" aria-label="Mensagem"><button class="btn pri">Enviar</button></form>`); },
   say(d) { send({ t: 'say', x: d.x }); close(); },
