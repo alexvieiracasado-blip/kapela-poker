@@ -691,7 +691,7 @@ let ac; const vbuf = {}; let vsrc = null;
 const fala = async (k) => { // locutor da mesa
   if (P.voz === 'off' || !window.VOZES?.[P.voz]?.[k]) return;
   try { ac = ac || new AudioContext(); const id = P.voz + k; if (!vbuf[id]) vbuf[id] = await ac.decodeAudioData(Uint8Array.from(atob(VOZES[P.voz][k]), (c) => c.charCodeAt(0)).buffer);
-    try { vsrc?.stop(); } catch {} const o = vsrc = ac.createBufferSource(), g = ac.createGain(); o.buffer = vbuf[id]; g.gain.value = .9; o.connect(g).connect(ac.destination); o.start(); window.__kpFala = (window.__kpFala || []).concat(k).slice(-60); } catch {}
+    try { vsrc?.stop(); } catch {} const o = vsrc = ac.createBufferSource(), g = ac.createGain(); o.buffer = vbuf[id]; g.gain.value = .072; o.connect(g).connect(ac.destination); o.start(); window.__kpFala = (window.__kpFala || []).concat(k).slice(-60); } catch {}
 };
 document.addEventListener('pointerdown', () => { if (ac?.state === 'suspended') ac.resume(); });
 const snd = (k) => { if (!P.snd) return; try { ac = ac || new AudioContext(); const t = ac.currentTime; const f = (fr, at, d, ty = 'triangle', g = .12) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = ty; o.frequency.value = fr; v.gain.setValueAtTime(g, t + at); v.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(v).connect(ac.destination); o.start(t + at); o.stop(t + at + d); };
