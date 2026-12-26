@@ -122,6 +122,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 .aib{position:absolute;left:-60%;right:-60%;height:112px;margin-top:-56px;z-index:10;pointer-events:none;display:grid;place-content:center;text-align:center;background:linear-gradient(90deg,#0000,#a3131af2 34% 66%,#0000);border-block:2px solid #ffb35c;animation:aib 1.5s both}.aib b{font-size:58px;line-height:1;color:#fff;text-shadow:0 3px 0 #4d0509,0 0 22px #ff7a2e}.aib span{font-size:20px;color:#ffdf9e}.port .aib{height:86px;margin-top:-43px}.port .aib b{font-size:42px}
 @keyframes aib{0%{transform:scaleY(0);opacity:0}12%{transform:none;opacity:1}78%{transform:none;opacity:1}100%{transform:scaleY(.2);opacity:0}}
 .dl{box-shadow:0 3px 0 #9a7208,0 5px 7px #000b}
+.vol span{flex:0 0 38%}.vol b{flex:0 0 46px;text-align:right}
 /* celular */
 #game{user-select:none;-webkit-user-select:none;overscroll-behavior:none;height:100vh;height:100dvh}
 .rw{flex:1;display:flex}.vt{display:none}
@@ -640,7 +641,7 @@ const FLAGS = {
 let me = Object.assign({ pid: uid(), name: '', ava: AVAS[0], color: COLS[0], flag: 'BR', photo: '' }, get('me', {})); set('me', me);
 const DEF = () => ({
   btns: { open: [{ k: 'bb', v: 2 }, { k: 'bb', v: 2.5 }, { k: 'bb', v: 3 }, { k: 'pot', v: 100 }], re: [{ k: 'x', v: 2.5 }, { k: 'x', v: 3 }, { k: 'pot', v: 100 }, { k: 'all' }], post: [{ k: 'pot', v: 33 }, { k: 'pot', v: 50 }, { k: 'pot', v: 75 }, { k: 'pot', v: 100 }] },
-  one: false, keys: true, felt: 'azul', deck: '4', badge: 'vpip', bb: true, snd: true, voz: 'h', en: false,
+  one: false, keys: true, felt: 'azul', deck: '4', badge: 'vpip', bb: true, snd: true, voz: 'h', vv: 40, ve: 70, en: false,
 });
 const prefKey = () => 'prefs.' + (me.name || '').trim().toLowerCase();
 let P; const loadPrefs = () => { const d = DEF(), s = get(prefKey(), {}); P = Object.assign(d, s, { btns: Object.assign(d.btns, s.btns) }); };
@@ -689,12 +690,12 @@ const stat = (s, k) => k === 'vpip' ? pct(s.vpip, s.h) : k === 'pfr' ? pct(s.pfr
 /* ---------- som ---------- */
 let ac; const vbuf = {}; let vsrc = null;
 const fala = async (k) => { // locutor da mesa
-  if (P.voz === 'off' || !window.VOZES?.[P.voz]?.[k]) return;
+  if (P.voz === 'off' || !P.vv || !window.VOZES?.[P.voz]?.[k]) return;
   try { ac = ac || new AudioContext(); const id = P.voz + k; if (!vbuf[id]) vbuf[id] = await ac.decodeAudioData(Uint8Array.from(atob(VOZES[P.voz][k]), (c) => c.charCodeAt(0)).buffer);
-    try { vsrc?.stop(); } catch {} const o = vsrc = ac.createBufferSource(), g = ac.createGain(); o.buffer = vbuf[id]; g.gain.value = .072; o.connect(g).connect(ac.destination); o.start(); window.__kpFala = (window.__kpFala || []).concat(k).slice(-60); } catch {}
+    try { vsrc?.stop(); } catch {} const o = vsrc = ac.createBufferSource(), g = ac.createGain(); o.buffer = vbuf[id]; g.gain.value = .45 * (P.vv / 100) ** 2; o.connect(g).connect(ac.destination); o.start(); window.__kpFala = (window.__kpFala || []).concat(k).slice(-60); } catch {}
 };
 document.addEventListener('pointerdown', () => { if (ac?.state === 'suspended') ac.resume(); });
-const snd = (k) => { if (!P.snd) return; try { ac = ac || new AudioContext(); const t = ac.currentTime; const f = (fr, at, d, ty = 'triangle', g = .12) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = ty; o.frequency.value = fr; v.gain.setValueAtTime(g, t + at); v.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(v).connect(ac.destination); o.start(t + at); o.stop(t + at + d); };
+const snd = (k) => { const vol = (P.ve / 70) ** 2; if (!P.snd || !vol) return; try { ac = ac || new AudioContext(); const t = ac.currentTime; const f = (fr, at, d, ty = 'triangle', g = .12) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = ty; o.frequency.value = fr; v.gain.setValueAtTime(g * vol, t + at); v.gain.exponentialRampToValueAtTime(.001 * vol, t + at + d); o.connect(v).connect(ac.destination); o.start(t + at); o.stop(t + at + d); };
   if (k === 'chip') { f(2100, 0, .05, 'square', .03); f(2700, .05, .06, 'square', .03); } else if (k === 'card') f(320, 0, .06, 'sawtooth', .04); else if (k === 'turn') { f(660, 0, .15); f(880, .14, .22); } else if (k === 'win') [523, 659, 784, 1046].forEach((x, i) => f(x, i * .09, .25)); else if (k === 'check') { f(180, 0, .05, 'square', .06); f(180, .1, .05, 'square', .06); } } catch {} };
 
 /* ---------- estado da tela ---------- */
@@ -971,13 +972,16 @@ function prefs() {
 ${P.btns[tab].map((b, i) => `<div class="slot"><b>${i + 1}</b><input class="in" id="bv${i}" data-bv="${i}" inputmode="decimal" aria-label="Valor do botão ${i + 1}" value="${b.v !== undefined ? num(b.v, 2) : ''}" ${b.k === 'min' || b.k === 'all' ? 'disabled' : ''}><select class="in" id="bk${i}" data-bk="${i}" aria-label="Tipo do botão ${i + 1}">${Object.entries(KN).map(([k, t]) => `<option value="${k}" ${k === b.k ? 'selected' : ''}>${t}</option>`).join('')}</select><button data-a="bup" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover para cima">↑</button><button data-a="bdel" data-i="${i}" aria-label="Remover">×</button></div>`).join('')}
 <div class="row"><button class="btn" data-a="badd" ${P.btns[tab].length > 5 ? 'disabled' : ''}>Adicionar botão</button><button class="btn" data-a="bdef">Voltar ao padrão</button></div>
 ${sw('one', 'Um toque no botão já aposta')}${sw('keys', 'Teclado: 1 a 6 escolhem o valor, F desiste, C paga, R aumenta')}`;
-  else h += `<label class="sw">Número ao lado do jogador<select class="in" id="pbadge" data-pf="badge">${opt({ vpip: 'VPIP', pfr: 'PFR', tb: '3-bet', hands: 'Mãos', kos: 'Eliminações', off: 'Nenhum' }, P.badge)}</select></label><label class="sw">Feltro<select class="in" id="pfelt" data-pf="felt">${opt({ azul: 'Azul', preto: 'Preto', verde: 'Verde', vinho: 'Vinho' }, P.felt)}</select></label><label class="sw">Baralho<select class="in" id="pdeck" data-pf="deck">${opt({ 4: '4 cores cheias', c: 'Clássico branco' }, P.deck)}</select></label>${sw('bb', 'Mostrar valores em BB')}<label class="sw">Voz que anuncia as jogadas<select class="in" id="pvoz" data-pf="voz">${opt({ h: 'Masculina', m: 'Feminina', off: 'Desligada' }, P.voz)}</select></label>${sw('en', 'Nomes das jogadas em inglês (call, fold, raise)')}${sw('snd', 'Efeitos sonoros')}<p class="note">Toque em um jogador na mesa para ver as estatísticas dele, escolher a cor da placa e escrever uma nota.</p>`;
+  else h += `<label class="sw">Número ao lado do jogador<select class="in" id="pbadge" data-pf="badge">${opt({ vpip: 'VPIP', pfr: 'PFR', tb: '3-bet', hands: 'Mãos', kos: 'Eliminações', off: 'Nenhum' }, P.badge)}</select></label><label class="sw">Feltro<select class="in" id="pfelt" data-pf="felt">${opt({ azul: 'Azul', preto: 'Preto', verde: 'Verde', vinho: 'Vinho' }, P.felt)}</select></label><label class="sw">Baralho<select class="in" id="pdeck" data-pf="deck">${opt({ 4: '4 cores cheias', c: 'Clássico branco' }, P.deck)}</select></label>${sw('bb', 'Mostrar valores em BB')}<label class="sw">Voz que anuncia as jogadas<select class="in" id="pvoz" data-pf="voz">${opt({ h: 'Masculina', m: 'Feminina', off: 'Desligada' }, P.voz)}</select></label>${vol('vv', 'Volume da voz')}${sw('en', 'Nomes das jogadas em inglês (call, fold, raise)')}${sw('snd', 'Efeitos sonoros')}${vol('ve', 'Volume dos efeitos')}<p class="note">Toque em um jogador na mesa para ver as estatísticas dele, escolher a cor da placa e escrever uma nota.</p>`;
   open('Configurações', h);
 }
 const opt = (o, v) => Object.entries(o).map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('');
+const vol = (k, t) => `<label class="sw vol"><span>${t}</span><input type="range" id="p${k}" data-pv="${k}" min="0" max="100" step="5" value="${P[k]}"><b id="n${k}">${P[k]}%</b></label>`;
 const sw = (k, t) => `<label class="sw">${t}<input type="checkbox" id="p${k}" data-pc="${k}" ${P[k] ? 'checked' : ''}></label>`;
+document.addEventListener('input', (e) => { const k = e.target.dataset?.pv; if (k) { P[k] = +e.target.value; $('n' + k).textContent = P[k] + '%'; } });
 document.addEventListener('change', (e) => {
   const d = e.target.dataset, b = P.btns[tab];
+  if (d.pv) { P[d.pv] = +e.target.value; savePrefs(); return d.pv === 'vv' ? fala('raise') : snd('turn'); }
   if (d.bv) { const x = parseFloat(e.target.value.replace(',', '.')); if (x > 0 && x <= 10000) b[d.bv].v = x; savePrefs(); e.target.value = num(b[d.bv].v, 2); }
   else if (d.bk) { const k = e.target.value; b[d.bk] = k === 'min' || k === 'all' ? { k } : { k, v: { pot: 50, bb: 2.5, x: 3 }[k] }; savePrefs(); prefs(); }
   else if (d.pf) { P[d.pf] = e.target.value; savePrefs(); if (d.pf === 'voz') fala('raise'); if (V) render(); else lobby(); } else if (d.pc) { P[d.pc] = e.target.checked; savePrefs(); if (V) render(); }
