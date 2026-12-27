@@ -123,6 +123,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:32px;heigh
 @keyframes aib{0%{transform:scaleY(0);opacity:0}12%{transform:none;opacity:1}78%{transform:none;opacity:1}100%{transform:scaleY(.2);opacity:0}}
 .dl{box-shadow:0 3px 0 #9a7208,0 5px 7px #000b}
 .vol span{flex:0 0 38%}.vol b{flex:0 0 46px;text-align:right}
+.me .hn{top:34px;font-size:18px;padding:0 10px}.hn.np{animation:hnp .35s cubic-bezier(.3,1.8,.5,1)}@keyframes hnp{from{scale:1.5;opacity:.2}}.me .tmr{top:24px;left:-46px;width:92px}.port .me .hn{font-size:19px}
 /* celular */
 #game{user-select:none;-webkit-user-select:none;overscroll-behavior:none;height:100vh;height:100dvh}
 .rw{flex:1;display:flex}.vt{display:none}
@@ -720,12 +721,12 @@ const snd = (k) => { const vol = (P.ve / 70) ** 2; if (!P.snd || !vol) return; t
   if (k === 'chip') { f(2100, 0, .05, 'square', .03); f(2700, .05, .06, 'square', .03); } else if (k === 'card') f(320, 0, .06, 'sawtooth', .04); else if (k === 'turn') { f(660, 0, .15); f(880, .14, .22); } else if (k === 'win') [523, 659, 784, 1046].forEach((x, i) => f(x, i * .09, .25)); else if (k === 'check') { f(180, 0, .05, 'square', .06); f(180, .1, .05, 'square', .06); } } catch {} };
 
 /* ---------- estado da tela ---------- */
-let V = null, L0 = 0, prev = null, G = null, net = null, raiseTo = 0, turnKey = '', preAct = null, editing = false, foldAsk = 0, vs = false, winKey = '', mode = get('mode', 'mtt'), tab = 'open', port = false, bubs = [], spinT = 0;
-const LAND = { w: 1000, h: 700, s: [[500, 648], [208, 522], [82, 350], [232, 206], [500, 170], [778, 206], [918, 350], [792, 522]], b: [[500, 468], [325, 440], [208, 340], [330, 268], [500, 226], [672, 268], [792, 340], [675, 440]], pot: [500, 262], pile: [500, 413] };
+let V = null, L0 = 0, prev = null, G = null, net = null, raiseTo = 0, turnKey = '', preAct = null, editing = false, foldAsk = 0, vs = false, winKey = '', ultF = '', mode = get('mode', 'mtt'), tab = 'open', port = false, bubs = [], spinT = 0;
+const LAND = { w: 1000, h: 700, s: [[500, 634], [208, 522], [82, 350], [232, 206], [500, 170], [778, 206], [918, 350], [792, 522]], b: [[500, 462], [325, 440], [208, 340], [330, 268], [500, 226], [672, 268], [792, 340], [675, 440]], pot: [500, 262], pile: [500, 413] };
 const PORT = { w: 430, h: 610, s: [[215, 566], [60, 486], [52, 344], [60, 194], [215, 136], [370, 194], [378, 344], [370, 486]], b: [[215, 424], [140, 415], [140, 350], [148, 200], [215, 180], [282, 200], [290, 350], [290, 415]], pot: [215, 243], pile: [215, 352] };
 // no celular a mesa se estica conforme a altura que o navegador deixa livre
 function shape(w, h) {
-  const H = Math.round(Math.min(780, Math.max(560, 430 * h / w))), Y = H - 44, U = 178 + (H - 560) * .12, D = Y - 58, M = (U + D) / 2, B = M - 70;
+  const H = Math.round(Math.min(780, Math.max(560, 430 * h / w))), Y = H - 64, U = 178 + (H - 560) * .12, D = Y - 58, M = (U + D) / 2, B = M - 70;
   Object.assign(PORT, { h: H, s: [[215, Y], [58, D], [51, M], [58, U], [215, 108], [372, U], [379, M], [372, D]], b: [[215, Math.max(B + 108, Y - 164)], [130, D - 84], [135, M + 12], [140, U - 6], [215, 157], [290, U - 6], [295, M + 12], [300, D - 84]], pot: [215, B - 49], pile: [215, B + 62], bd: B });
 }
 const MAPS = { 2: [0, 4], 3: [0, 3, 5], 4: [0, 2, 4, 6], 5: [0, 1, 3, 5, 7], 6: [0, 1, 3, 4, 5, 7], 7: [0, 1, 2, 3, 5, 6, 7], 8: [0, 1, 2, 3, 4, 5, 6, 7] };
@@ -784,13 +785,15 @@ function render() {
     const showCards = p.inHand && p.cards.length && (!p.folded || isMe || p.show[0] || p.show[1]);
     const b = stat(p.st, P.badge), hot = P.badge === 'vpip' && b >= 35 && p.st.h >= 8;
     const lbl = p.win ? '+' + amt(p.win) : p.away && !p.bot ? 'Offline' : nameA(p.last);
+    // força da minha mão, a partir do flop
+    const forca = isMe && p.inHand && !p.folded && p.cards.length === 2 && p.cards[0] >= 0 && v.board.length > 2 ? Engine.handName(Engine.evaluate([...p.cards, ...v.board])) : '', hnm = forca || (p.hn && (over || isMe) ? p.hn : ''), hnew = forca && forca !== ultF && !calm; if (isMe) ultF = forca;
     const old = prev?.seats[i], novo = p.last && prev && prev.hand === v.hand && old && old.last !== p.last, tipo = !p.win && ACT[p.last] && !(p.away && !p.bot) ? ACT[p.last][0] : '';
     H.push(`<div class="seat ${isMe ? 'me' : ''} ${v.turn === i ? 'turn' : ''} ${p.win ? 'win' : ''} ${p.allin && !p.folded && p.inHand && v.phase !== 'end' ? 'ai' : ''} ${p.folded && p.inHand ? 'fold' : ''} ${p.away && !p.bot || p.out || p.busted ? 'off' : ''}" style="left:${x}px;top:${y}px;--tag:${TAGC[tg.c] || '#22b573'}">
 <button class="ava" data-a="hud" data-i="${i}" style="${avaSty(p)}" aria-label="Estatísticas de ${E(p.name)}">${avaTx(p)}</button>
 ${showCards ? `<div class="hc">${p.cards.map((c, k) => card(c, (newHand && !calm ? 'new' : '') + (gold && c >= 0 && !p.folded ? gold.has(c) ? ' au' : ' dim' : ''), `--dx:${(l.pot[0] - x) * .8}px;--dy:${(l.pot[1] - y) * .8 + 60}px;animation-delay:${di++ * 45}ms`)).join('')}</div>` : ''}
 ${p.bounty ? `<div class="bty">${pts(p.bounty)}</div>` : ''}
 ${p.eq != null && !p.folded && !over ? `<div class="eq">${Math.round(p.eq * 100)}%</div>` : ''}
-${p.hn && (over || isMe) ? `<div class="hn">${E(p.hn)}</div>` : ''}
+${hnm ? `<div class="hn ${hnew ? 'np' : ''}">${E(hnm)}</div>` : ''}
 <button class="plate" data-a="hud" data-i="${i}"><svg viewBox="0 0 136 58"><path d="M8 3H128Q135 3 134 10L127 49Q125 56 118 56H18Q11 56 9 49L2 10Q1 3 8 3Z"/></svg><span class="${lbl ? 'lst ' + tipo : ''} ${novo && !calm ? 'np' : ''}">${E(lbl || p.name)}</span><b>${p.out || p.busted ? (p.out && !p.place ? 'Assistindo' : 'Eliminado') : p.stack === 0 && p.allin ? 'All-in' : amt(p.stack)}</b></button>
 ${P.badge !== 'off' ? `<div class="vp ${hot ? 'hot' : ''}" data-a="hud" data-i="${i}">${b}</div>` : ''}
 ${FLAGS[p.flag] ? `<div class="fl"><svg viewBox="0 0 28 19" preserveAspectRatio="none">${FLAGS[p.flag]}</svg></div>` : ''}
