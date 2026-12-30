@@ -209,7 +209,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:7px 6px;b
 .ar .hc.hid{left:-60px;top:-78px;transform:none}.ar .hc.hid .card{--w:38px;margin:0}.ar .hc.hid .card:first-child{transform:rotate(-7deg)}.ar .hc.hid .card:last-child{transform:rotate(-2deg);margin-left:-26px}
 .ar .card.bk{background:repeating-linear-gradient(135deg,#0000 0 4px,#a5282e55 4px 5px),repeating-linear-gradient(45deg,#0000 0 4px,#a5282e55 4px 5px),linear-gradient(#e2575a,#c93f45);border:1.5px solid #f3a3a0}.ar .card.bk::after{content:""}
 .ar .fl{left:30px;top:-104px;border-radius:50%;width:20px;height:20px;border:2px solid #1e2026;z-index:2}.ar .me .fl{left:auto;right:42px;top:2px;border-radius:50%;width:20px;height:20px;z-index:4}
-.ar .me .fl{display:none}.ar .port .bet[style*="102px"]{margin-left:-8px}
+.ar .me .fl{display:none}
 .ar .vp{background:#101116f2;border:1px solid #5a5d69;border-radius:11px;left:-72px;top:14px;height:21px;min-width:22px;line-height:19px;font-size:13px;padding:0 4px;z-index:4}.ar .vp.hot{background:#8c1a22;border-color:#ff8b7a;box-shadow:none}
 .ar .bty,.ar .me .bty{width:auto;left:20px;top:-42px;height:21px;line-height:19px;min-width:54px;padding:0 9px;clip-path:none;border-radius:4px;color:#2b230f;background:linear-gradient(#efe0ae,#cdb676);border:1px solid #7d6a37;outline:1px solid #efe0ae;font-size:15px;font-weight:700;box-shadow:0 2px 6px #0009;z-index:4}
 .ar .bty::before,.ar .bty::after{display:none}
@@ -243,11 +243,11 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:7px 6px;b
 .ar .port .me .hc{top:-126px}.ar .port .me .hc .card{--w:74px}.ar .port .me .bty,.ar .port .seat:not(.me) .bty{top:-42px;font-size:17px;height:23px;line-height:21px}.ar .port .me .ava{top:-106px}
 .ar .port .vp{left:-64px}
 .ar .port .seat:not(.me) .net{top:-70px;font-size:24px;background:#101116e0;border-radius:6px;padding:0 9px}.ar .port .me .net{left:152px;top:-106px}
-.ar .port .bet{display:flex;align-items:center;gap:4px;transform:scale(.9);transform-origin:0 50%}.ar .port .bet>span{font-size:15px;line-height:22px;padding:0 7px}.ar .port .plate .bet{display:block;transform:none;font-size:19px}
+.ar .port .bet{display:flex;align-items:center;gap:4px;transform:scale(.84);transform-origin:0 50%}.ar .port .bet.rt{transform:translateX(-100%) scale(.84);transform-origin:100% 50%}.ar .port .bet>span{font-size:15px;line-height:22px;padding:0 7px}.ar .port .plate .bet{display:block;transform:none;font-size:19px}
 .ar .port #bar{background:#0a0b10}
 .ar .port #ctl{width:auto;min-height:76px;background:linear-gradient(#070a2000,#070a20 40%)}.ar .port .pre:not(:only-child) button{min-height:31px}
-.ar .port .ps{position:absolute;right:8px;bottom:calc(100% + 1px);width:112px;flex-direction:column;gap:4px}.ar .port .ps button,.ar .port .ps button:first-child,.ar .port .ps button:last-child{flex:none;border-radius:8px;margin:0;min-height:42px;background:#16181ff5;display:flex;align-items:center;justify-content:space-between;padding:2px 10px;font-size:17px}.ar .port .ps small{font-size:12px;color:#b9bcc6}.ar .port .pv{display:block}.ar .port .ps .on{border-color:var(--gold)}
-.ar .port .ps .vt,.ar .port .ps .gear{position:absolute;right:118px;bottom:0;width:46px;justify-content:center;padding:0}.ar .port .ps .gear{bottom:46px}.ar .port .ps .vt{background:var(--gold);color:#22180a}
+.ar .port .ps{position:absolute;right:8px;bottom:calc(100% + 1px);width:92px;flex-direction:column;gap:4px}.ar .port .ps button,.ar .port .ps button:first-child,.ar .port .ps button:last-child{flex:none;border-radius:8px;margin:0;min-height:0;height:32px;background:#16181ff5;display:flex;align-items:center;justify-content:space-between;padding:0 7px;font-size:14.5px}.ar .port .ps small{font-size:11px;color:#b9bcc6}.ar .port .pv{display:block}.ar .port .ps .on{border-color:var(--gold)}
+.ar .port .ps .vt,.ar .port .ps .gear{position:absolute;right:98px;bottom:0;width:42px;height:40px;justify-content:center;padding:0}.ar .port .ps .gear{bottom:44px}.ar .port .ps .vt{background:var(--gold);color:#22180a}
 .ar .port .sl.vs{right:8px;width:112px;z-index:3;background:#101116fa;border-color:#4b4e59;padding:8px;gap:6px}.ar .port .sl button{border-radius:6px;width:74px;height:42px}.ar .port .sl input[type=text]{border:1px solid #4b4e59;border-radius:6px}
 .ar .port #side{left:154px;bottom:4px;flex-direction:column-reverse}.ar .port .dk{display:none}
 .ar .port .msg{z-index:8}
@@ -823,7 +823,7 @@ const PORT = { w: 430, h: 610, s: [[215, 566], [60, 486], [52, 344], [60, 194], 
 // no celular a mesa se estica conforme a altura que o navegador deixa livre
 function shapeA(w, h) { // celular no estilo arena: você embaixo à esquerda
   const H = Math.round(Math.min(840, Math.max(580, 430 * h / w))), Y = H - 58, D = Y - 160, U = 172 + (H - 580) * .1, M = (U + D) / 2, B = (M + D) / 2 + 12;
-  Object.assign(PORT, { h: H, s: [[82, Y], [52, D], [48, M], [58, U], [215, 104], [372, U], [382, M], [378, D]], b: [[222, Y - 78], [102, B + 47], [122, M - 46], [142, U + 2], [215, 156], [288, U + 2], [262, M - 46], [186, B + 80]], pot: [215, B - 62], pile: [212, B + 45], bd: B, oc: [[128, 92], [302, 92], [386, U - 8], [404, D - 6], [326, H - 66], [104, H - 66], [26, D - 6], [44, U - 8]] });
+  Object.assign(PORT, { h: H, s: [[82, Y], [52, D], [48, M], [58, U], [215, 104], [372, U], [382, M], [378, D]], b: [[196, Y - 76], [104, B + 48], [98, M - 46], [108, U + 2], [215, 156], [322, U + 2], [328, M - 46], [318, B + 47]], pot: [215, B - 62], pile: [215, B + 45], mo: [165, B + 78], bd: B, oc: [[128, 92], [302, 92], [386, U - 8], [404, D - 6], [326, H - 66], [104, H - 66], [26, D - 6], [44, U - 8]] });
 }
 function shape(w, h) {
   const H = Math.round(Math.min(780, Math.max(560, 430 * h / w))), Y = H - 64, U = 178 + (H - 560) * .12, D = Y - 58, M = (U + D) / 2, B = M - 70;
@@ -901,11 +901,11 @@ ${P.badge !== 'off' ? `<div class="vp ${hot ? 'hot' : ''}" data-a="hud" data-i="
 ${FLAGS[p.flag] ? `<div class="fl"><svg viewBox="0 0 28 19" preserveAspectRatio="none">${FLAGS[p.flag]}</svg></div>` : ''}
 ${isMe && ar() && v.turn === i && p.bank > 0 ? `<div class="bk2" id="bk2">${Math.ceil(p.bank / 1000)}s</div>` : ''}
 ${v.turn === i ? `<div class="tmr ${v.bankOn ? 'bank' : ''}"><i id="tmr"></i></div>` : ''}</div>`);
-    if (p.bet > 0) H.push(`<div class="c bet" style="left:${l.b[s][0]}px;top:${l.b[s][1]}px">${chips(p.bet, v.bb)}<span>${amt(p.bet)}</span></div>`);
+    if (p.bet > 0) H.push(`<div class="c bet ${port && s > 4 ? 'rt' : ''}" style="left:${l.b[s][0]}px;top:${l.b[s][1]}px">${chips(p.bet, v.bb)}<span>${amt(p.bet)}</span></div>`);
     if (i === v.btn && v.phase !== 'lobby') { const d = !port && ar() ? [[402, 552], [346, 512], [226, 318], [300, 222], [408, 178], [700, 222], [774, 318], [654, 512]][s] : port ? [s === 0 && ar() ? x + 88 : x < 200 ? x + 62 : x > 230 ? x - 62 : s === 0 ? x - 90 : x - 70, y + (s === 0 ? -66 : s === 4 ? 4 : 26)] : [x < 480 ? x + 92 : x > 520 ? x - 92 : x - 84, y + (s === 0 ? -72 : s === 4 ? 36 : s === 2 || s === 6 ? 40 : s < 3 || s > 6 ? -52 : 30)]; H.push(`<div class="dl" style="left:${d[0]}px;top:${d[1]}px">D</div>`); }
   });
   const sum = v.seats.reduce((a, p) => a + (p ? p.bet : 0), 0);
-  if (v.pot > 0 && v.phase !== 'lobby' && v.phase !== 'over' && v.phase !== 'spin') { H.push(`<div class="c pill" style="left:${l.pot[0]}px;top:${l.pot[1]}px"><small>${ar() ? 'Pote total :' : 'Pote total:'} </small>${amt(v.pot)}</div>`); if (v.pot - sum > 0 && v.phase !== 'end') H.push(`<div class="c bet" id="pile" style="left:${l.pile[0]}px;top:${l.pile[1]}px">${chips(v.pot - sum, v.bb)}<span>${amt(v.pot - sum)}</span></div>`); }
+  if (v.pot > 0 && v.phase !== 'lobby' && v.phase !== 'over' && v.phase !== 'spin') { H.push(`<div class="c pill" style="left:${l.pot[0]}px;top:${l.pot[1]}px"><small>${ar() ? 'Pote total :' : 'Pote total:'} </small>${amt(v.pot)}</div>`); if (v.pot - sum > 0 && v.phase !== 'end') H.push(`<div class="c bet" id="pile" style="left:${(ar() && l.mo || l.pile)[0]}px;top:${(ar() && l.mo || l.pile)[1]}px">${chips(v.pot - sum, v.bb)}<span>${amt(v.pot - sum)}</span></div>`); }
   if (v.board.length || v.rabbit.length) { const nb = prev && prev.hand === v.hand ? prev.board.length : 0; H.push(`<div id="board" class="c">${v.board.map((c, k) => card(c, (k >= nb && !calm ? 'flip' : '') + (gold ? gold.has(c) ? ' au' : ' dim' : ''), `animation-delay:${Math.max(0, k - nb) * 130}ms`)).join('')}${v.rabbit.map((c) => card(c, 'gh')).join('')}</div>`); }
   if (v.phase === 'end') H.push(`<div class="c nxt" id="nxT" style="left:${l.pile[0]}px;top:${l.pile[1] + (wn.length ? port ? 14 : 24 : port ? -8 : -4)}px"></div>`);
   if (wn.length) H.push(`<div class="c wbn ${prev && prev.phase !== 'end' && !calm ? 'np' : ''}" style="left:${l.pile[0]}px;top:${l.pile[1] - (port ? 14 : 8)}px">${E(wn.map((p) => p.name).join(' e '))} · ${E(wn[0].hn)}</div>`);
