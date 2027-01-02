@@ -270,7 +270,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:7px 6px;b
 .port .pfw{width:414px;padding:12px 8px}.port .ous{grid-template-columns:1fr}.port .pfg.gr .card{--w:46px}.pfl{display:grid;gap:12px;max-height:56vh;overflow:auto}.pfl p{margin:0 0 4px}.pfl .pfg,.reg .pfg{justify-content:flex-start}.reg{max-height:62vh;overflow:auto;padding-right:6px}.reg p{margin:4px 0 10px}.reg .pfg .card{--w:32px}
 @media(max-height:480px){.pfg.gr .card{--w:46px}}
 .port .pc.bom::after{top:calc(var(--w)*.7 - 9px);z-index:2}
-.pvr{white-space:nowrap;z-index:4;background:#101116d9;border-radius:7px;padding:2px 11px;font-size:15px;color:#d5d7e0}.pvr b{color:var(--gold);margin-left:6px}
+.vira{z-index:2;width:var(--w);height:calc(var(--w)*1.4)}.vira .card{--w:inherit;width:100%;height:100%}.vira .card u[style]{font-size:calc(var(--w)*.5)!important;left:5%!important}
 .card.cor::before{content:"★";position:absolute;inset:auto 5% 3% auto;width:auto;height:auto;border:0;background:none;opacity:1;font:700 calc(var(--w)*.36)/1 Arial,sans-serif;color:#ffd75e;text-shadow:0 0 3px #000,0 1px 2px #000;z-index:2}.card.cor{outline:max(1px,calc(var(--w)*.035)) solid #ffd75e;outline-offset:calc(var(--w)*-.065)}
 html:not(.ar) .card.cor em{display:none}
 /* contorno preto das cartas */
@@ -1069,7 +1069,7 @@ function runPre() {
   if (a === 'cf') act(c ? 'fold' : 'call'); else if (a === 'any') act('call'); else if (a === 'check' && !c) act('call'); else return false; return true;
 }
 function render() {
-  if (V?.jogo === 'pife') return arr ? void (arr.suja = 1) : pfRender(); document.querySelector('.wm').textContent = 'KAPELA POKER'; $('game').classList.remove('pf'); document.querySelector('.wm').style.visibility = '';
+  if (V?.jogo === 'pife') return arr ? void (arr.suja = 1) : pfRender(); document.querySelector('.wm').textContent = 'KAPELA POKER'; $('game').classList.remove('pf');
   fit(); mesa(); const v = V, l = lay(), my = v.seats[v.me], H = []; if (!v) return;
   $('ttl').textContent = `${{ cash: 'Cash', mtt: 'Torneio', bounty: 'Torneio bounty', spin: 'Spin' }[v.cfg.mode]} · Blinds ${num(v.sb, 0)}/${num(v.bb, 0)}${v.ante ? ` (ante ${num(v.ante, 0)})` : ''} · Mesa ${net?.id || 'treino'}`;
   $('unit').textContent = P.bb ? 'BB' : 'Fichas';
@@ -1432,9 +1432,9 @@ let pfCor = get('pfcor', 1); const CORN = { 1: 'Vira, só o mesmo naipe', 2: 'Vi
 const corOpt = (x) => [1, 2, 0].map((k) => `<option value="${k}" ${k === x ? 'selected' : ''}>${CORN[k]}</option>`).join('');
 const PF_L = { 1: [[500, 152]], 2: [[132, 310], [868, 310]], 3: [[132, 330], [500, 152], [868, 330]], 4: [[132, 350], [330, 156], [670, 156], [868, 350]], 5: [[132, 380], [194, 202], [500, 152], [806, 202], [868, 380]], 6: [[132, 390], [180, 222], [380, 152], [620, 152], [820, 222], [868, 390]], 7: [[132, 400], [158, 244], [320, 156], [500, 152], [680, 156], [842, 244], [868, 400]] };
 function pfLay() { // posições da mesa de pife
-  if (!port) return { w: 1000, h: 700, c: [500, 312], cw: 82, hx: (k) => 484 + (k - 4.5) * 73, hy: () => 622, hw: 80, me: [930, 622], o: PF_L };
+  if (!port) return { w: 1000, h: 700, c: [500 + (V?.vira >= 0 ? 20 : 0), 312], cw: 82, hx: (k) => 484 + (k - 4.5) * 73, hy: () => 622, hw: 80, me: [930, 622], o: PF_L };
   const H = PORT.h, T = 110, top = H - 214, a = 200 + (H - 580) * .22, b = top - 62, m = (a + b) / 2;
-  return { w: 430, h: H, c: [215, (T + top) / 2 + 6], cw: Math.min(74, 62 + (H - 580) * .08), hx: (k) => 215 + (k % 5 - 2) * 83, hy: (k) => H - 168 + (k > 4 ? 110 : 0), hw: 76, me: [215, top - 16], o: { 1: [[215, T]], 2: [[82, T], [348, T]], 3: [[50, m], [215, T], [380, m]], 4: [[50, m], [110, T], [320, T], [380, m]], 5: [[50, m], [78, T], [215, T], [352, T], [380, m]], 6: [[50, b], [50, a], [130, T], [300, T], [380, a], [380, b]], 7: [[50, b], [50, a], [78, T], [215, T], [352, T], [380, a], [380, b]] } };
+  return { w: 430, h: H, c: [215 + (V?.vira >= 0 ? 14 : 0), (T + top) / 2 + 6], cw: Math.min(74, 62 + (H - 580) * .08), hx: (k) => 215 + (k % 5 - 2) * 83, hy: (k) => H - 168 + (k > 4 ? 110 : 0), hw: 76, me: [215, top - 16], o: { 1: [[215, T]], 2: [[82, T], [348, T]], 3: [[50, m], [215, T], [380, m]], 4: [[50, m], [110, T], [320, T], [380, m]], 5: [[50, m], [78, T], [215, T], [352, T], [380, m]], 6: [[50, b], [50, a], [130, T], [300, T], [380, a], [380, b]], 7: [[50, b], [50, a], [78, T], [215, T], [352, T], [380, a], [380, b]] } };
 }
 function pfPos(l) { // quem senta onde, na ordem da vez, a partir de mim
   const n = V.seats.length, base = V.me >= 0 ? V.me : 0, q = []; for (let k = 1; k < n; k++) { const i = (base + k) % n; if (V.seats[i]) q.push(i); } const o = l.o[q.length] || [], m = {}; q.forEach((i, k) => m[i] = o[k]); m[base] = l.me; return m;
@@ -1465,7 +1465,7 @@ const vidas = (p) => V.cfg.modo === 'livre' ? `${p.pts} ${p.pts === 1 ? 'pt' : '
 function pfRender(novo = -1) {
   const v = V; if (!v) return; fit(); if (port) { const l = pfLay(), y = l.h - 250; PORT.oc = [[128, 92], [302, 92], [386, 160], [404, y - 60], [330, y], [100, y], [26, y - 60], [44, 160]]; $('game').style.setProperty('--th', l.h - 290 + 'px'); } mesa();
   const l = pfLay(), my = v.seats[v.me], ps = pfPos(l), H = [], host = !!G, vez = pfVez(), fim = v.phase === 'end', [cx, cy] = l.c, dx = l.cw * .68;
-  $('ttl').textContent = `Pife · ${PFN[v.cfg.modo] || ''} · Mesa ${net?.id || 'treino'}`; document.querySelector('.wm').textContent = 'KAPELA PIFE'; $('game').classList.add('pf'); document.querySelector('.wm').style.visibility = v.phase === 'play' && v.cor >= 0 ? 'hidden' : ''; $('game').style.setProperty('--wmy', (port ? cy - l.cw - 22 : 212) + 'px');
+  $('ttl').textContent = `Pife · ${PFN[v.cfg.modo] || ''} · Mesa ${net?.id || 'treino'}`; document.querySelector('.wm').textContent = 'KAPELA PIFE'; $('game').classList.add('pf'); $('game').style.setProperty('--wmy', (port ? cy - l.cw - 22 : 212) + 'px');
   const vv = v.seats.filter((p) => p && !p.out).length;
   $('info').innerHTML = [['Mão', `<b class="v">${v.hand || '–'}</b>`], ['Monte', `<b>${v.monte}</b>`], v.cfg.modo === 'livre' ? ['Meus pontos', `<b class="g">${my?.pts ?? '–'}</b>`] : ['Minhas vidas', `<b class="g">${my ? my.vidas : '–'}</b>`], ['No jogo', `<b>${vv}</b>`]].map(([a, b]) => `<div><span>${a}</span>${b}</div>`).join('');
   v.seats.forEach((p, i) => {
@@ -1478,11 +1478,11 @@ ${FLAGS[p.flag] && !eu ? `<div class="fl"><svg viewBox="0 0 28 19" preserveAspec
   });
   if (v.phase === 'play') {
     const t = v.lixo[v.lixo.length - 1], w = `--w:${l.cw}px`;
+    if (v.vira >= 0) H.push(`<div class="c vira" title="Carta virada. Coringa: ${corNm(v.cor)}" style="left:${cx - dx - l.cw * .5 - 8}px;top:${cy}px;${w}">${mc(v.vira)}</div>`);
     H.push(`<button class="c pil ${vez === 'compra' ? 'pode' : ''}" data-a="pfm" style="left:${cx - dx}px;top:${cy}px;${w}" aria-label="Comprar do monte">${card(-1, 'p3')}${card(-1, 'p2')}${card(-1)}<b>Monte</b></button>
 <button class="c pil ${vez === 'compra' && t !== undefined || vez === 'descarte' && sel >= 0 ? 'pode' : ''}" id="lixo" data-a="pfl" style="left:${cx + dx}px;top:${cy}px;${w}" aria-label="Lixo">${v.lixo.length > 1 ? mc(v.lixo[v.lixo.length - 2], 'p2') : ''}${t === undefined ? '<div class="vaz"></div>' : mc(t)}<b>Lixo</b></button>`);
-    if (v.cor >= 0) H.push(`<div class="c pvr" style="left:${cx}px;top:${cy - l.cw * .7 - (port ? 20 : 30)}px">Vira ${nm1(v.vira)} <b>★ Coringa: ${corNm(v.cor)}</b></div>`);
     const tq = v.seats[v.turn], tx = v.espera ? 'Esperando a mesa…' : v.fura ? 'Você pode bater com a carta do lixo!' : vez === 'compra' ? 'Sua vez: compre uma carta' : vez === 'descarte' ? sel >= 0 ? `Largar ${nm1(sel)}?` : 'Agora largue uma carta' : tq ? `Vez de ${tq.name}` : '';
-    H.push(`<div class="c pft ${vez || v.fura ? 'on' : ''}" style="left:${cx}px;top:${cy + l.cw * .7 + (port ? 30 : 36)}px">${E(tx)}${port && v.turn === v.me ? ' <b id="cd"></b><i class="pfb0"><i id="tmr"></i></i>' : ''}</div>`);
+    H.push(`<div class="c pft ${vez || v.fura ? 'on' : ''}" style="left:${l.w / 2}px;top:${cy + l.cw * .7 + (port ? 30 : 36)}px">${E(tx)}${port && v.turn === v.me ? ' <b id="cd"></b><i class="pfb0"><i id="tmr"></i></i>' : ''}</div>`);
   }
   if (my && mao.length && v.phase === 'play') {
     const bom = {}; pfMelhor(my.cards, 3, v.cor).g.filter((g) => g.length > 2).forEach((g, k) => g.forEach((c) => bom[c] = k + 1));
