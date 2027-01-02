@@ -270,6 +270,9 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:7px 6px;b
 .port .pfw{width:414px;padding:12px 8px}.port .ous{grid-template-columns:1fr}.port .pfg.gr .card{--w:46px}.pfl{display:grid;gap:12px;max-height:56vh;overflow:auto}.pfl p{margin:0 0 4px}.pfl .pfg,.reg .pfg{justify-content:flex-start}.reg{max-height:62vh;overflow:auto;padding-right:6px}.reg p{margin:4px 0 10px}.reg .pfg .card{--w:32px}
 @media(max-height:480px){.pfg.gr .card{--w:46px}}
 .port .pc.bom::after{top:calc(var(--w)*.7 - 9px);z-index:2}
+.pvr{white-space:nowrap;z-index:4;background:#101116d9;border-radius:7px;padding:2px 11px;font-size:15px;color:#d5d7e0}.pvr b{color:var(--gold);margin-left:6px}
+.card.cor::before{content:"★";position:absolute;inset:auto 5% 3% auto;width:auto;height:auto;border:0;background:none;opacity:1;font:700 calc(var(--w)*.36)/1 Arial,sans-serif;color:#ffd75e;text-shadow:0 0 3px #000,0 1px 2px #000;z-index:2}.card.cor{outline:max(1px,calc(var(--w)*.035)) solid #ffd75e;outline-offset:calc(var(--w)*-.065)}
+html:not(.ar) .card.cor em{display:none}
 /* contorno preto das cartas */
 .card{box-shadow:0 0 0 max(1px,calc(var(--w)*.032)) #000,0 3px 7px #000a}
 .card.au{box-shadow:0 0 0 2px #000,0 0 0 5px #ffd75e,0 0 18px #ffc53dcc}
@@ -290,6 +293,7 @@ table{width:100%;border-collapse:collapse;font-size:16px}td,th{padding:7px 6px;b
    <div class="modes" id="modes"></div>
    <p class="note" id="modeTxt"></p>
    <label class="sw" id="pfo" hidden>Jogadores no treino<select class="in" id="pfn"></select></label>
+   <label class="sw" id="pfc" hidden>Coringa<select class="in" id="pfcs"></select></label>
    <div class="row"><label class="f">ID da mesa<input class="in" id="tid" maxlength="20" autocomplete="off" autocapitalize="none"></label><label class="f">Senha da mesa<input class="in" id="tpw" maxlength="30" autocomplete="off" autocapitalize="none"></label></div>
    <div class="row"><button class="btn" data-a="join">Entrar na mesa</button><button class="btn" data-a="create">Criar mesa</button></div>
    <button class="btn" data-a="resume" id="resume" hidden>Reabrir minha mesa</button>
@@ -730,44 +734,53 @@ if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
-/* Motor do pife. Roda só no aparelho de quem criou a mesa. Dois baralhos, sem coringa: cartas de 0 a 103. */
+/* Motor do pife. Roda só no aparelho de quem criou a mesa. Dois baralhos: cartas de 0 a 103. O coringa (cor) sai da vira: -1 sem, 0 a 51 uma carta, 100 + valor todos os naipes. */
 (function (root) {
 'use strict';
 const rk = (c) => (c % 52) >> 2, st = (c) => c & 3, VAL = (c) => { const r = rk(c); return r === 12 ? [1, 14] : [r + 2]; };
 const sem = (cs, tira) => cs.filter((c) => !tira.includes(c));
 const naipes = (cs) => new Set(cs.map(st)).size;
+const ehCor = (c, k) => k >= 0 && (k >= 100 ? rk(c) === k - 100 : c % 52 === k);
+const fim = (cs, k) => k < 0 ? cs : [...cs.filter((c) => !ehCor(c, k)), ...cs.filter((c) => ehCor(c, k))]; // coringas por último
 // trinca: mesmo valor com três naipes diferentes, podendo somar repetidas; sequência: três ou mais seguidas do mesmo naipe
-function jogosCom(c, resto) {
-  const out = [], ig = resto.filter((x) => rk(x) === rk(c));
-  for (let m = 1; m < 1 << ig.length; m++) { const g = [c, ...ig.filter((_, i) => m >> i & 1)]; if (g.length >= 3 && g.length <= 5 && naipes(g) >= 3) out.push(g); }
+// cada jogo aceita no máximo um coringa; fora isso, a carta coringa também vale como ela mesma
+function jogosCom(c, resto, k = -1) {
+  const out = [], ig = resto.filter((x) => rk(x) === rk(c)), cor = k < 0 ? [] : resto.filter((x) => ehCor(x, k));
+  for (let m = 0; m < 1 << ig.length; m++) { const g = [c, ...ig.filter((_, i) => m >> i & 1)], n = naipes(g); if (g.length > 5) continue; if (g.length >= 3 && n >= 3) out.push(g); if (g.length >= 2 && g.length < 5 && n >= 2) for (const w of cor) if (!g.includes(w)) out.push([...g, w]); }
   const mesmo = {}; resto.forEach((x) => { if (st(x) === st(c)) VAL(x).forEach((v) => { mesmo[v] ??= x; }); });
-  for (const v of VAL(c)) for (let n = 3; n <= 5; n++) for (let s = Math.max(1, v - n + 1); s <= v && s + n - 1 <= 14; s++) { const g = []; for (let q = s; q < s + n; q++) { const x = q === v ? c : mesmo[q]; if (x === undefined || g.includes(x)) break; g.push(x); } if (g.length === n) out.push(g); }
+  for (const v of VAL(c)) for (let n = 3; n <= 5; n++) for (let s = Math.max(1, v - n + 1); s <= v && s + n - 1 <= 14; s++) {
+    const g = [], falta = []; let ok = true; for (let q = s; q < s + n; q++) { const x = q === v ? c : mesmo[q]; if (x === undefined) falta.push(q - s); else if (g.includes(x)) ok = false; g.push(x); }
+    if (!ok || falta.length > 1) continue; if (!falta.length) out.push(g);
+    for (const w of cor) for (const p of falta.length ? falta : g.keys()) { if (s + p === v || g.some((x, i) => x === w && i !== p) || g[p] === w) continue; const h = [...g]; h[p] = w; out.push(h); }
+  }
   return out;
 }
-const ehJogo = (g) => g.length >= 3 && jogosCom(g[0], g.slice(1)).some((x) => x.length === g.length);
+const ehJogo = (g, k = -1) => { if (g.length < 3) return false; const o = fim(g, k); return jogosCom(o[0], o.slice(1), k).some((x) => x.length === g.length); };
 // separa todas as cartas em jogos válidos, ou null
-function fecha(cs) { if (!cs.length) return []; if (cs.length < 3) return null; const [c, ...r] = cs; for (const g of jogosCom(c, r)) { const f = fecha(sem(r, g)); if (f) return [g, ...f]; } return null; }
+function separa(cs, k) { if (!cs.length) return []; if (cs.length < 3) return null; const [c, ...r] = cs; for (const g of jogosCom(c, r, k)) { const f = separa(sem(r, g), k); if (f) return [g, ...f]; } return null; }
+const fecha = (cs, k = -1) => separa(fim(cs, k), k);
 // com 10 cartas: bate com as 10, ou com 9 descartando uma
-function bate(cs, proibida = -1, quer = -1) {
-  const d = fecha(cs); if (d) return { jogos: d, dez: true, sobra: -1 };
-  for (const x of [...new Set([quer, ...cs])]) { if (x === proibida || !cs.includes(x)) continue; const f = fecha(sem(cs, [x])); if (f) return { jogos: f, dez: false, sobra: x }; }
+function bate(cs, proibida = -1, quer = -1, k = -1) {
+  const d = fecha(cs, k); if (d) return { jogos: d, dez: true, sobra: -1 };
+  for (const x of [...new Set([quer, ...cs])]) { if (x === proibida || !cs.includes(x)) continue; const f = fecha(sem(cs, [x]), k); if (f) return { jogos: f, dez: false, sobra: x }; }
   return null;
 }
 // melhor arrumação possível: jogos prontos valem muito, pares encaminhados valem um pouco
 const par = (a, b) => { if (rk(a) === rk(b)) return st(a) !== st(b) ? 8 : 0; if (st(a) !== st(b)) return 0; let m = 0; for (const x of VAL(a)) for (const y of VAL(b)) { const d = Math.abs(x - y); if (d === 1) m = Math.max(m, Math.min(x, y) === 1 || Math.max(x, y) === 14 ? 6 : 8); if (d === 2) m = Math.max(m, 6); } return m; };
-function melhor(cs, g = 3) {
+function melhor(cs, g = 3, cor = -1) {
   const memo = new Map();
   const f = (r, n) => {
-    if (!r.length || !n) return { v: 0, g: [] }; const k = n + ':' + r.join(); if (memo.has(k)) return memo.get(k);
-    const [c, ...o] = r; let b = f(o, n);
-    for (const j of jogosCom(c, o)) { const q = f(sem(o, j), n - 1), v = q.v + 30 + (j.length - 3) * 7; if (v > b.v) b = { v, g: [j, ...q.g] }; }
-    for (const x of o) { const p = par(c, x); if (p) { const q = f(sem(o, [x]), n - 1); if (q.v + p > b.v) b = { v: q.v + p, g: [[c, x], ...q.g] }; } }
+    if (!r.length || !n) return { v: cor < 0 ? 0 : 12 * r.filter((x) => ehCor(x, cor)).length, g: [] }; const k = n + ':' + r.join(); if (memo.has(k)) return memo.get(k);
+    const [c, ...o] = r; let b = f(o, n); if (ehCor(c, cor)) b = { v: b.v + 12, g: b.g };
+    for (const j of jogosCom(c, o, cor)) { const q = f(sem(o, j), n - 1), v = q.v + 30 + (j.length - 3) * 7; if (v > b.v) b = { v, g: [j, ...q.g] }; }
+    for (const x of o) { const p = ehCor(x, cor) ? 0 : par(c, x); if (p) { const q = f(sem(o, [x]), n - 1); if (q.v + p > b.v) b = { v: q.v + p, g: [[c, x], ...q.g] }; } }
     memo.set(k, b); return b;
   };
-  return f([...cs].sort((a, b) => a - b), g);
+  return f(fim([...cs].sort((a, b) => a - b), cor), g);
 }
 const ordem = (g) => { const v = g.map((c) => VAL(c)[0]), alto = naipes(g) === 1 && v.includes(1) && !v.includes(2) && v.some((x) => x > 11); return [...g].sort((a, b) => { const q = (c) => VAL(c)[alto && rk(c) === 12 ? 1 : 0]; return q(a) - q(b) || st(a) - st(b); }); };
-function arruma(cs) { const gs = melhor(cs, 5).g.map(ordem).sort((a, b) => b.length - a.length), u = gs.flat(); return [...u, ...ordem(sem(cs, u))]; }
+function arruma(cs, k = -1) { const gs = melhor(cs, 5, k).g.map((g) => g.some((c) => ehCor(c, k)) ? g : ordem(g)).sort((a, b) => b.length - a.length), u = gs.flat(); return fimSo([...u, ...ordem(sem(cs, u))], u, k); }
+const fimSo = (o, u, k) => [...o.slice(0, u.length), ...fim(o.slice(u.length), k)];
 
 const PRESET = { rapida: { modo: 'rapida', vidas: 3 }, normal: { modo: 'normal', vidas: 5 }, livre: { modo: 'livre', vidas: 0 } };
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -775,9 +788,10 @@ const sorte = (n) => { const a = new Uint32Array(1), lim = Math.floor(2 ** 32 / 
 const mistura = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = sorte(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 class Pife {
   constructor(cfg, saved) {
-    const c = { max: 8, vidas: 5, modo: 'normal', sec: 45, show: 12, ...cfg };
+    const c = { max: 8, vidas: 5, modo: 'normal', sec: 45, show: 12, cor: 0, ...cfg };
     this.S = saved || { jogo: 'pife', cfg: c, gid: 'pf-' + rid(), phase: 'lobby', seats: Array(c.max).fill(null), hand: 0, turn: -1, step: '', deadline: 0, monte: [], lixo: [], dealer: -1, vez: 0, next: { at: 0 }, paused: false, hist: [], rod: [], win: null, final: null, ev: { n: 0 }, cl: [], pend: 0, botAt: 0, pegou: -1 };
   }
+  get cor() { return this.S.cor ?? -1; }
   each(f) { this.S.seats.forEach((p, i) => p && f(p, i)); }
   vivos() { return this.S.seats.map((p, i) => p && !p.out ? i : -1).filter((i) => i >= 0); }
   prox(i) { const n = this.S.seats.length; for (let k = 1; k <= n; k++) { const j = (i + k) % n, p = this.S.seats[j]; if (p && p.inHand) return j; } return -1; }
@@ -793,12 +807,13 @@ class Pife {
   restart() { const S = this.S; Object.assign(S, { gid: 'pf-' + rid(), phase: 'lobby', hand: 0, turn: -1, rod: [], win: null, final: null, monte: [], lixo: [], cl: [], pend: 0 }); this.each((p) => Object.assign(p, { vidas: S.cfg.vidas, out: false, lugar: 0, pts: 0, cards: [], inHand: false, last: '', st: { h: 0, w: 0, dez: 0 } })); }
   da(now) {
     const S = this.S, v = this.vivos(); if (v.length < 2) { S.phase = 'wait'; S.turn = -1; return; }
-    S.phase = 'play'; S.hand++; S.win = null; S.cl = []; S.pend = 0; S.pegou = -1; S.lixo = []; S.monte = mistura([...Array(104).keys()]);
+    S.phase = 'play'; S.hand++; S.win = null; S.cl = []; S.pend = 0; S.pegou = -1; S.lixo = []; S.monte = mistura([...Array(104).keys()]); S.vira = S.cor = -1;
     this.each((p) => { p.inHand = !p.out; p.cards = []; p.last = ''; p.tem = -1; if (p.inHand) { p.cards = S.monte.splice(0, 9); p.st.h++; } });
+    if (S.cfg.cor) { S.vira = S.monte.pop(); const q = (rk(S.vira) + 1) % 13; S.cor = S.cfg.cor === 2 ? 100 + q : q * 4 + st(S.vira); }
     S.dealer = S.dealer < 0 ? v[sorte(v.length)] : this.prox(S.dealer); this.evento('da', S.dealer); this.passa(this.prox(S.dealer), now + 900);
   }
   passa(i, now) { const S = this.S; S.turn = i; S.step = 'compra'; S.vez++; S.pegou = -1; S.pend = 0; S.deadline = now + (S.seats[i].away ? 1500 : S.cfg.sec * 1000); S.botAt = now + 800 + sorte(600); }
-  podeFurar(i) { const S = this.S, p = S.seats[i], t = S.lixo[S.lixo.length - 1]; if (S.phase !== 'play' || S.step !== 'compra' || t === undefined || !p?.inHand || i === S.dono) return null; const b = bate([...p.cards, t], t); return b; }
+  podeFurar(i) { const S = this.S, p = S.seats[i], t = S.lixo[S.lixo.length - 1]; if (S.phase !== 'play' || S.step !== 'compra' || t === undefined || !p?.inHand || i === S.dono) return null; return bate([...p.cards, t], t, -1, this.cor); }
   compra(i, de, now, ja) {
     const S = this.S, p = S.seats[i]; if (S.phase !== 'play' || S.paused || S.turn !== i || S.step !== 'compra') return false;
     if (de === 'lixo') { if (!S.lixo.length) return false; const c = S.lixo.pop(); p.cards.push(c); p.tem = c; S.pegou = c; p.last = 'Pegou do lixo'; this.evento('lixo', i, c); }
@@ -818,15 +833,15 @@ class Pife {
   desiste(i, now) { const S = this.S; S.cl = S.cl.filter((x) => x !== i); if (!S.cl.length && S.pend) this.compra(S.turn, 'monte', now, 1); }
   bater(i, quer, now) {
     const S = this.S, p = S.seats[i]; if (S.phase !== 'play' || S.paused || !p?.inHand) return false; let b, de = 'monte';
-    if (S.step === 'descarte') { if (S.turn !== i) return false; b = bate(p.cards, S.pegou, quer); de = S.pegou >= 0 ? 'lixo' : 'monte'; if (!b) return false; }
+    if (S.step === 'descarte') { if (S.turn !== i) return false; b = bate(p.cards, S.pegou, quer, this.cor); de = S.pegou >= 0 ? 'lixo' : 'monte'; if (!b) return false; }
     else { b = this.podeFurar(i); if (!b) return false; de = S.turn === i ? 'lixo' : 'fura'; p.cards.push(S.lixo.pop()); }
     if (b.sobra >= 0) { p.cards = sem(p.cards, [b.sobra]); S.lixo.push(b.sobra); } p.last = 'Bateu!'; this.acaba(i, b, de, now); return true;
   }
   acaba(i, b, de, now) {
     const S = this.S, p = S.seats[i], val = b.dez ? 2 : 1; p.st.w++; if (b.dez) p.st.dez++; p.pts += val;
-    S.win = { i, pub: p.pub, name: p.name, jogos: b.jogos.map(ordem), dez: b.dez, de, val, fora: [] };
+    S.win = { i, pub: p.pub, name: p.name, jogos: b.jogos.map((g) => g.some((c) => ehCor(c, this.cor)) ? g : ordem(g)), cor: this.cor, dez: b.dez, de, val, fora: [] };
     if (S.cfg.modo !== 'livre') { const antes = this.vivos().length; this.each((q, j) => { if (j !== i && q.inHand) { q.vidas = Math.max(0, q.vidas - val); if (!q.vidas) S.win.fora.push(j); } }); S.win.fora.forEach((j) => { S.seats[j].out = true; S.seats[j].lugar = antes - S.win.fora.length + 1; }); }
-    S.rod.push({ n: S.hand, name: p.name, pub: p.pub, jogos: S.win.jogos, dez: b.dez, de }); S.rod = S.rod.slice(-40);
+    S.rod.push({ n: S.hand, name: p.name, pub: p.pub, jogos: S.win.jogos, cor: this.cor, dez: b.dez, de }); S.rod = S.rod.slice(-40);
     S.phase = 'end'; S.turn = -1; S.step = ''; S.cl = []; S.pend = 0; S.next.at = now + S.cfg.show * 1000; this.evento('bate', i);
   }
   empate(now) { const S = this.S; S.win = null; S.phase = 'end'; S.turn = -1; S.step = ''; S.cl = []; S.pend = 0; S.next.at = now + 5000; this.evento('empate', -1); return true; }
@@ -862,10 +877,10 @@ class Pife {
     const S = this.S, p = S.seats[i]; if (S.step === 'compra') { this.compra(i, 'monte', now); if (S.step === 'descarte' && S.turn === i) S.deadline = now + 900; else if (S.pend) S.deadline = now + 3900; return true; }
     return this.bater(i, -1, now) || this.descarta(i, p.tem >= 0 && p.tem !== S.pegou ? p.tem : this.pior(p.cards, S.pegou), now);
   }
-  pior(cs, nao) { let b = -1, bv = -1; for (const c of cs) { if (c === nao) continue; const v = melhor(sem(cs, [c])).v + sorte(100) / 200; if (v > bv) { bv = v; b = c; } } return b; }
+  pior(cs, nao) { let b = -1, bv = -1; for (const c of cs) { if (c === nao) continue; const v = melhor(sem(cs, [c]), 3, this.cor).v + sorte(100) / 200; if (v > bv) { bv = v; b = c; } } return b; }
   bot(i, now) {
     const S = this.S, p = S.seats[i];
-    if (S.step === 'compra') { const t = S.lixo[S.lixo.length - 1]; if (t !== undefined && i !== S.dono) { if (this.podeFurar(i)) return this.bater(i, -1, now); const a = melhor(p.cards).v, c = [...p.cards, t], d = Math.max(...p.cards.map((x) => melhor(sem(c, [x])).v)); if (d - a >= 12) return this.compra(i, 'lixo', now); } return this.compra(i, 'monte', now); }
+    if (S.step === 'compra') { const t = S.lixo[S.lixo.length - 1]; if (t !== undefined && i !== S.dono) { if (this.podeFurar(i)) return this.bater(i, -1, now); const a = melhor(p.cards, 3, this.cor).v, c = [...p.cards, t], d = Math.max(...p.cards.map((x) => melhor(sem(c, [x]), 3, this.cor).v)); if (d - a >= 12) return this.compra(i, 'lixo', now); } return this.compra(i, 'monte', now); }
     return this.bater(i, -1, now) || this.descarta(i, this.pior(p.cards, S.pegou), now);
   }
   syncRec() {} histFor() { return null; }
@@ -876,11 +891,11 @@ class Pife {
   }
   view(me, now) {
     const S = this.S, t = S.paused ? S.pauseAt : now, fim = S.phase === 'end';
-    return { jogo: 'pife', gid: S.gid, cfg: S.cfg, phase: S.phase, paused: S.paused, hand: S.hand, vez: S.vez, me, turn: S.turn, step: S.step, left: Math.max(0, S.deadline - t), turnLen: S.cfg.sec * 1000, endLeft: Math.max(0, S.next.at - t), monte: S.monte.length, nlixo: S.lixo.length, lixo: S.lixo.slice(-4), dealer: S.dealer, win: S.win, rod: S.rod, final: S.final, ev: S.ev, pegou: S.turn === me ? S.pegou : -1, fura: S.cl.includes(me), espera: !!S.pend && S.turn === me,
+    return { jogo: 'pife', gid: S.gid, cfg: S.cfg, phase: S.phase, paused: S.paused, hand: S.hand, vez: S.vez, me, turn: S.turn, step: S.step, left: Math.max(0, S.deadline - t), turnLen: S.cfg.sec * 1000, endLeft: Math.max(0, S.next.at - t), monte: S.monte.length, nlixo: S.lixo.length, lixo: S.lixo.slice(-4), dealer: S.dealer, win: S.win, vira: S.vira ?? -1, cor: this.cor, rod: S.rod, final: S.final, ev: S.ev, pegou: S.turn === me ? S.pegou : -1, fura: S.cl.includes(me), espera: !!S.pend && S.turn === me,
       seats: S.seats.map((p, i) => p && { pub: p.pub, name: p.name, ava: p.ava, color: p.color, flag: p.flag, bot: !!p.bot, online: p.online, away: p.away, out: p.out, lugar: p.lugar, vidas: p.vidas, pts: p.pts, last: p.last, inHand: p.inHand, n: p.cards.length, st: p.st, cards: i === me || fim ? p.cards : [], tem: i === me ? p.tem : -1 }) };
   }
 }
-const api = { Pife, PRESET, fecha, bate, melhor, arruma, ordem, ehJogo };
+const api = { Pife, PRESET, fecha, bate, melhor, arruma, ordem, ehJogo, ehCor };
 if (typeof module !== 'undefined') module.exports = api; else root.PifeM = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1054,7 +1069,7 @@ function runPre() {
   if (a === 'cf') act(c ? 'fold' : 'call'); else if (a === 'any') act('call'); else if (a === 'check' && !c) act('call'); else return false; return true;
 }
 function render() {
-  if (V?.jogo === 'pife') return arr ? void (arr.suja = 1) : pfRender(); document.querySelector('.wm').textContent = 'KAPELA POKER'; $('game').classList.remove('pf');
+  if (V?.jogo === 'pife') return arr ? void (arr.suja = 1) : pfRender(); document.querySelector('.wm').textContent = 'KAPELA POKER'; $('game').classList.remove('pf'); document.querySelector('.wm').style.visibility = '';
   fit(); mesa(); const v = V, l = lay(), my = v.seats[v.me], H = []; if (!v) return;
   $('ttl').textContent = `${{ cash: 'Cash', mtt: 'Torneio', bounty: 'Torneio bounty', spin: 'Spin' }[v.cfg.mode]} · Blinds ${num(v.sb, 0)}/${num(v.bb, 0)}${v.ante ? ` (ante ${num(v.ante, 0)})` : ''} · Mesa ${net?.id || 'treino'}`;
   $('unit').textContent = P.bb ? 'BB' : 'Fichas';
@@ -1264,13 +1279,13 @@ const close = () => { $('ov').hidden = true; dlgFn = null; if (V) render(); };
 $('ov').addEventListener('click', (e) => { if (e.target === $('ov')) close(); });
 const BOTS = ['Zeca', 'Dora', 'Tião', 'Bia', 'Nando', 'Lurdes', 'Caju', 'Rita'];
 const addBot = () => { const u = G.S.seats.map((p) => p?.name), n = BOTS.find((b) => !u.includes(b)) || 'Bot', k = BOTS.indexOf(n) + 1; return G.sit({ pid: 'bot-' + uid(), name: n, ava: AVAS[(k * 3 + 1) % 16], color: COLS[k % 6], flag: ['BR', 'AR', 'PT', 'IT', 'CO', 'DE', 'ES', 'FR'][k % 8], bot: true }); };
-const newGame = (cfg) => { photos = {}; conns = []; G = jogo === 'pife' ? new PifeM.Pife({ ...PifeM.PRESET[pfModo], ...cfg }) : new Game({ ...PRESET[mode], max: mode === 'spin' ? 4 : 8, ...cfg }); G.sit(myInfo()); if (me.photo) photos[G.S.seats[0].pub] = me.photo; };
+const newGame = (cfg) => { photos = {}; conns = []; G = jogo === 'pife' ? new PifeM.Pife({ ...PifeM.PRESET[pfModo], cor: pfCor, ...cfg }) : new Game({ ...PRESET[mode], max: mode === 'spin' ? 4 : 8, ...cfg }); G.sit(myInfo()); if (me.photo) photos[G.S.seats[0].pub] = me.photo; };
 const TXT = { mtt: '20.000 fichas, blinds sobem a cada 8 min, reentrada até o nível 8.', bounty: 'Cada eliminação paga metade da recompensa a você e soma a outra metade na sua placa.', spin: '500 fichas, blinds a cada 3 min e um multiplicador sorteado para o prêmio.', cash: '20.000 fichas com blinds fixos 100/200 e recompra à vontade.' };
 function seasonRows() { const d = new Date(), m = season.filter((x) => { if (x.gid.startsWith('pf-') !== (jogo === 'pife')) return false; const y = new Date(x.at); return y.getMonth() === d.getMonth() && y.getFullYear() === d.getFullYear(); }), c = {}; m.forEach((x) => c[x.win] = (c[x.win] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1]); }
 function lobby() {
   $('nm').value = me.name; $('myAva').style.cssText = avaSty(me); $('myAva').textContent = avaTx(me);
   const pf = jogo === 'pife', md = pf ? pfModo : mode; document.title = pf ? 'Kapela Pife' : 'Kapela Poker'; document.querySelectorAll('#jogos button').forEach((b) => { b.classList.toggle('on', b.dataset.k === jogo); b.setAttribute('aria-selected', b.dataset.k === jogo); });
-  $('hT').textContent = pf ? 'Kapela Pife' : 'Kapela Poker'; $('hP').textContent = pf ? 'Pife de 9 cartas com os amigos, no navegador. Junte trincas e sequências e bata antes de todo mundo.' : "Texas Hold'em com os amigos, no navegador. Um cria a mesa, os outros entram com o ID e a senha."; $('pfo').hidden = $('regB').hidden = !pf; $('prefB').textContent = pf ? 'Visual e som' : 'Botões de aposta, HUD e mesa';
+  $('hT').textContent = pf ? 'Kapela Pife' : 'Kapela Poker'; $('hP').textContent = pf ? 'Pife de 9 cartas com os amigos, no navegador. Junte trincas e sequências e bata antes de todo mundo.' : "Texas Hold'em com os amigos, no navegador. Um cria a mesa, os outros entram com o ID e a senha."; $('pfo').hidden = $('pfc').hidden = $('regB').hidden = !pf; $('pfcs').innerHTML = corOpt(pfCor); $('prefB').textContent = pf ? 'Visual e som' : 'Botões de aposta, HUD e mesa';
   $('pfn').innerHTML = [2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}" ${n === pfN ? 'selected' : ''}>${n} jogadores</option>`).join('');
   $('modes').style.gridTemplateColumns = pf ? 'repeat(3,minmax(0,1fr))' : ''; $('modes').innerHTML = (pf ? Object.entries(PFN) : [['mtt', 'Torneio'], ['bounty', 'Bounty'], ['spin', 'Spin'], ['cash', 'Cash']]).map(([k, t]) => `<button data-a="mode" data-k="${k}" class="${k === md ? 'on' : ''}">${t}</button>`).join(''); $('modeTxt').textContent = pf ? PFTX[md] : TXT[mode];
   $('fan').innerHTML = (pf ? [22, 26, 30, 34] : [49, 50, 51, 48]).map((c, i) => card(c, '', `transform:rotate(${(i - 1.5) * 9}deg)`)).join('');
@@ -1405,13 +1420,16 @@ document.addEventListener('click', (e) => { const b = e.target.closest('[data-a]
 addEventListener('beforeunload', (e) => { if (G && net) { set(hostK(), { S: G.S, id: net.id, pw: net.pw, at: Date.now() }); e.preventDefault(); } });
 if (location.hash.length > 1) try { $('tid').value = decodeURIComponent(location.hash.slice(1)).replace(/^pife:/, '').slice(0, 20); } catch {}
 /* ---------- pife: tela e ações ---------- */
-const { Pife, bate: pfBate, arruma: pfArruma, fecha: pfFecha, melhor: pfMelhor, ehJogo: pfEh } = PifeM;
+const { Pife, bate: pfBate, arruma: pfArruma, fecha: pfFecha, melhor: pfMelhor, ehCor } = PifeM;
 const ehPf = () => (V ? V.jogo === 'pife' : jogo === 'pife');
 let mao = [], maoK = '', sel = -1, arr = null, pfN = get('pfn', 4), pfMin = '', pfDeixa = '';
 const PFTX = { rapida: 'Três vidas para cada um. Quem perde a mão perde uma vida, ou duas se baterem com 10 cartas.', normal: 'Cinco vidas para cada um. O último que sobrar é o campeão.', livre: 'Sem eliminação: bater vale 1 ponto, e com 10 cartas vale 2.' };
 const PFN = { rapida: 'Rápida', normal: 'Normal', livre: 'Livre' };
 const nm1 = (c) => cs(c % 52);
-const mc = (c, cls = '', sty = '') => card(c % 52, cls, sty);
+const mc = (c, cls = '', sty = '', k = V?.cor ?? -1) => card(c % 52, cls + (ehCor(c, k) ? ' cor' : ''), sty);
+const corNm = (k) => k >= 100 ? `todos os ${RK[k - 100]}` : cs(k);
+let pfCor = get('pfcor', 1); const CORN = { 1: 'Vira, só o mesmo naipe', 2: 'Vira, todos os naipes', 0: 'Sem coringa' };
+const corOpt = (x) => [1, 2, 0].map((k) => `<option value="${k}" ${k === x ? 'selected' : ''}>${CORN[k]}</option>`).join('');
 const PF_L = { 1: [[500, 152]], 2: [[132, 310], [868, 310]], 3: [[132, 330], [500, 152], [868, 330]], 4: [[132, 350], [330, 156], [670, 156], [868, 350]], 5: [[132, 380], [194, 202], [500, 152], [806, 202], [868, 380]], 6: [[132, 390], [180, 222], [380, 152], [620, 152], [820, 222], [868, 390]], 7: [[132, 400], [158, 244], [320, 156], [500, 152], [680, 156], [842, 244], [868, 400]] };
 function pfLay() { // posições da mesa de pife
   if (!port) return { w: 1000, h: 700, c: [500, 312], cw: 82, hx: (k) => 484 + (k - 4.5) * 73, hy: () => 622, hw: 80, me: [930, 622], o: PF_L };
@@ -1424,13 +1442,13 @@ function pfPos(l) { // quem senta onde, na ordem da vez, a partir de mim
 const pfKey = () => V.hand + '.' + V.vez + '.' + V.step;
 const pfAct = (a, c) => { if (net && !G && !net.ok) return toast('Sem conexão. Reconectando…'); send({ t: 'pf', a, c, k: pfKey() }); };
 const pfVez = () => V.phase === 'play' && !V.paused && V.turn === V.me ? V.step : '';
-const pfPode = () => { const p = V.seats[V.me]; if (!p?.inHand || V.phase !== 'play' || V.paused) return null; if (pfVez() === 'descarte') return pfBate(p.cards, V.pegou, sel); const t = V.lixo[V.lixo.length - 1]; if (V.step !== 'compra' || t === undefined || !(V.fura || V.turn === V.me)) return null; return pfBate([...p.cards, t], t); };
+const pfPode = () => { const p = V.seats[V.me]; if (!p?.inHand || V.phase !== 'play' || V.paused) return null; if (pfVez() === 'descarte') return pfBate(p.cards, V.pegou, sel, V.cor); const t = V.lixo[V.lixo.length - 1]; if (V.step !== 'compra' || t === undefined || !(V.fura || V.turn === V.me)) return null; return pfBate([...p.cards, t], t, -1, V.cor); };
 function pifeView(v) {
   prev = V; V = v; L0 = performance.now(); if ($('game').hidden) { $('lobby').hidden = true; $('game').hidden = false; }
   if (v.final && !season.some((x) => x.gid === v.final.gid) && !v.final.bots) { season.push({ gid: v.final.gid, at: v.final.at, win: v.final.top[0].name }); season = season.slice(-300); set('season', season); }
   const my = v.seats[v.me], k = v.gid + v.hand; let novo = -1;
   if (my) {
-    if (k !== maoK && my.cards.length) { maoK = k; mao = pfArruma(my.cards); sel = -1; }
+    if (k !== maoK && my.cards.length) { maoK = k; mao = pfArruma(my.cards, v.cor); sel = -1; }
     else { mao = mao.filter((c) => my.cards.includes(c)); my.cards.forEach((c) => { if (!mao.includes(c)) { mao.push(c); novo = c; } }); }
     if (sel >= 0 && !mao.includes(sel)) sel = -1;
   } else mao = [];
@@ -1447,7 +1465,7 @@ const vidas = (p) => V.cfg.modo === 'livre' ? `${p.pts} ${p.pts === 1 ? 'pt' : '
 function pfRender(novo = -1) {
   const v = V; if (!v) return; fit(); if (port) { const l = pfLay(), y = l.h - 250; PORT.oc = [[128, 92], [302, 92], [386, 160], [404, y - 60], [330, y], [100, y], [26, y - 60], [44, 160]]; $('game').style.setProperty('--th', l.h - 290 + 'px'); } mesa();
   const l = pfLay(), my = v.seats[v.me], ps = pfPos(l), H = [], host = !!G, vez = pfVez(), fim = v.phase === 'end', [cx, cy] = l.c, dx = l.cw * .68;
-  $('ttl').textContent = `Pife · ${PFN[v.cfg.modo] || ''} · Mesa ${net?.id || 'treino'}`; document.querySelector('.wm').textContent = 'KAPELA PIFE'; $('game').classList.add('pf'); $('game').style.setProperty('--wmy', (port ? cy - l.cw - 22 : 212) + 'px');
+  $('ttl').textContent = `Pife · ${PFN[v.cfg.modo] || ''} · Mesa ${net?.id || 'treino'}`; document.querySelector('.wm').textContent = 'KAPELA PIFE'; $('game').classList.add('pf'); document.querySelector('.wm').style.visibility = v.phase === 'play' && v.cor >= 0 ? 'hidden' : ''; $('game').style.setProperty('--wmy', (port ? cy - l.cw - 22 : 212) + 'px');
   const vv = v.seats.filter((p) => p && !p.out).length;
   $('info').innerHTML = [['Mão', `<b class="v">${v.hand || '–'}</b>`], ['Monte', `<b>${v.monte}</b>`], v.cfg.modo === 'livre' ? ['Meus pontos', `<b class="g">${my?.pts ?? '–'}</b>`] : ['Minhas vidas', `<b class="g">${my ? my.vidas : '–'}</b>`], ['No jogo', `<b>${vv}</b>`]].map(([a, b]) => `<div><span>${a}</span>${b}</div>`).join('');
   v.seats.forEach((p, i) => {
@@ -1462,11 +1480,12 @@ ${FLAGS[p.flag] && !eu ? `<div class="fl"><svg viewBox="0 0 28 19" preserveAspec
     const t = v.lixo[v.lixo.length - 1], w = `--w:${l.cw}px`;
     H.push(`<button class="c pil ${vez === 'compra' ? 'pode' : ''}" data-a="pfm" style="left:${cx - dx}px;top:${cy}px;${w}" aria-label="Comprar do monte">${card(-1, 'p3')}${card(-1, 'p2')}${card(-1)}<b>Monte</b></button>
 <button class="c pil ${vez === 'compra' && t !== undefined || vez === 'descarte' && sel >= 0 ? 'pode' : ''}" id="lixo" data-a="pfl" style="left:${cx + dx}px;top:${cy}px;${w}" aria-label="Lixo">${v.lixo.length > 1 ? mc(v.lixo[v.lixo.length - 2], 'p2') : ''}${t === undefined ? '<div class="vaz"></div>' : mc(t)}<b>Lixo</b></button>`);
+    if (v.cor >= 0) H.push(`<div class="c pvr" style="left:${cx}px;top:${cy - l.cw * .7 - (port ? 20 : 30)}px">Vira ${nm1(v.vira)} <b>★ Coringa: ${corNm(v.cor)}</b></div>`);
     const tq = v.seats[v.turn], tx = v.espera ? 'Esperando a mesa…' : v.fura ? 'Você pode bater com a carta do lixo!' : vez === 'compra' ? 'Sua vez: compre uma carta' : vez === 'descarte' ? sel >= 0 ? `Largar ${nm1(sel)}?` : 'Agora largue uma carta' : tq ? `Vez de ${tq.name}` : '';
     H.push(`<div class="c pft ${vez || v.fura ? 'on' : ''}" style="left:${cx}px;top:${cy + l.cw * .7 + (port ? 30 : 36)}px">${E(tx)}${port && v.turn === v.me ? ' <b id="cd"></b><i class="pfb0"><i id="tmr"></i></i>' : ''}</div>`);
   }
   if (my && mao.length && v.phase === 'play') {
-    const bom = {}; pfMelhor(my.cards, 3).g.filter((g) => pfEh(g)).forEach((g, k) => g.forEach((c) => bom[c] = k + 1));
+    const bom = {}; pfMelhor(my.cards, 3, v.cor).g.filter((g) => g.length > 2).forEach((g, k) => g.forEach((c) => bom[c] = k + 1));
     mao.forEach((c, k) => H.push(`<div class="pc ${c === sel ? 'sel' : ''} ${bom[c] ? 'bom' : ''} ${c === novo && !calm ? 'nv' : ''} ${c === my.tem ? 'tem' : ''}" data-c="${c}" role="button" tabindex="0" aria-label="${nm1(c)}" style="left:${l.hx(k)}px;top:${l.hy(k)}px;--w:${l.hw}px;z-index:${10 + k}">${mc(c)}</div>`));
   }
   if (v.paused) H.push(center(v, my)); else if (v.phase === 'lobby' || v.phase === 'wait') H.push(center(v, my)); else if (fim) H.push(pfFim(v, l));
@@ -1475,12 +1494,12 @@ ${FLAGS[p.flag] && !eu ? `<div class="fl"><svg viewBox="0 0 28 19" preserveAspec
   $('side').innerHTML = `<button data-a="log" aria-label="Mãos jogadas"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="4" width="11" height="15" rx="2"/><path d="M4 16V3h9M12.500 8l2.500 3.500-2.500 3.500-2.500-3.500z"/></svg><span class="dk">MÃOS</span></button><button data-a="chat" aria-label="Reações e mensagens"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h16v11H10l-5 4v-4H3z"/></svg><span class="dk">EMOJI</span></button>${my && my.away ? '<button data-a="back" class="on">Voltar ao jogo</button>' : ''}`;
   pfCtl(l); winner(v); times();
 }
-const grupos = (js, t = '') => `<div class="pfg ${t}">${js.map((g) => `<span>${g.map((c) => mc(c)).join('')}</span>`).join('')}</div>`;
+const grupos = (js, t = '', k = -1) => `<div class="pfg ${t}">${js.map((g) => `<span>${g.map((c) => mc(c, '', '', k)).join('')}</span>`).join('')}</div>`;
 function pfFim(v, l) {
   const w = v.win, nx = '<div class="nxt" id="nxT"></div>', solo = G && !net ? '<button class="btn pri" data-a="nexth">Próxima mão</button>' : '';
   if (!w) return `<div class="c msg" style="left:${l.w / 2}px;top:${l.h * .42}px"><h2>Ninguém bateu</h2><span class="note">A mão é anulada e as cartas são dadas de novo.</span>${nx}${solo}</div>`;
   const ou = v.seats.map((p, i) => p && i !== w.i && p.inHand && p.cards.length ? { p, i } : 0).filter(Boolean), sub = [w.dez ? 'com 10 cartas, vale o dobro' : '', w.de === 'fura' ? 'furando a fila' : ''].filter(Boolean).join(', ');
-  return `<div class="c msg pfw" style="left:${l.w / 2}px;top:${l.h / 2 + (port ? 20 : 14)}px"><h2>${w.i === v.me ? 'Você bateu!' : `${E(w.name)} bateu!`}</h2>${sub ? `<span class="note">${sub[0].toUpperCase() + sub.slice(1)}</span>` : ''}${grupos(w.jogos, 'gr')}<div class="ous">${ou.map(({ p, i }) => `<div><span>${i === v.me ? 'Você' : E(p.name)}${v.cfg.modo === 'livre' ? '' : ` <em>${w.fora.includes(i) ? 'fora!' : '−' + w.val + ' ♥'}</em>`}</span>${grupos([pfArruma(p.cards)], 'mc')}</div>`).join('')}</div>${nx}${solo}</div>`;
+  return `<div class="c msg pfw" style="left:${l.w / 2}px;top:${l.h / 2 + (port ? 20 : 14)}px"><h2>${w.i === v.me ? 'Você bateu!' : `${E(w.name)} bateu!`}</h2>${sub ? `<span class="note">${sub[0].toUpperCase() + sub.slice(1)}</span>` : ''}${grupos(w.jogos, 'gr', w.cor)}<div class="ous">${ou.map(({ p, i }) => `<div><span>${i === v.me ? 'Você' : E(p.name)}${v.cfg.modo === 'livre' ? '' : ` <em>${w.fora.includes(i) ? 'fora!' : '−' + w.val + ' ♥'}</em>`}</span>${grupos([pfArruma(p.cards, v.cor)], 'mc', v.cor)}</div>`).join('')}</div>${nx}${solo}</div>`;
 }
 function pfCtl(l = pfLay()) {
   const el = $('ctl'), v = V, my = v.seats[v.me], vez = pfVez(), b = pfPode(), t = v.lixo[v.lixo.length - 1], B = [], K = pfKey();
@@ -1512,11 +1531,11 @@ const PF = {
   resume(d, b) { if (!ready()) return; const h = get('hostP'); loadPrefs(); busy(b, async () => { await hostNet(h.id, h.pw, 14); G = new Pife(h.S.cfg, h.S); G.volta(Date.now()); G.each((p) => { if (!p.bot && p.pid !== me.pid) { p.online = false; p.lost = Date.now(); } }); cast(); }); },
   mode(d) { pfModo = d.k; set('pfmodo', pfModo); lobby(); },
   chat() { open('Mandar para a mesa', `<div class="dots">${['😂', '😎', '😭', '🤬', '🔥', '👏', '🤡', '🙏', '🥱', '👀'].map((x) => `<button data-a="say" data-x="${x}">${x}</button>`).join('')}</div><div class="menu">${['Boa!', 'Que sorte!', 'Tô na boa!', 'Joga logo!', 'Era a minha!', 'Lixo bom, hein'].map((x) => `<button class="btn" data-a="say" data-x="${x}">${x}</button>`).join('')}</div><form class="row" id="cf"><input class="in" id="ct" maxlength="60" placeholder="Escreva uma mensagem" aria-label="Mensagem"><button class="btn pri">Enviar</button></form>`); },
-  log() { const r = [...(V?.rod || [])].reverse(); open('Mãos jogadas', r.length ? `<div class="pfl">${r.map((x) => `<div><p><b>Mão ${x.n}: ${E(x.name)}</b>${x.dez ? ' · com 10' : ''}${x.de === 'fura' ? ' · furou a fila' : ''}</p>${grupos(x.jogos, 'mc')}</div>`).join('')}</div>` : '<p class="note">Cada mão aparece aqui quando alguém bate.</p>'); },
+  log() { const r = [...(V?.rod || [])].reverse(); open('Mãos jogadas', r.length ? `<div class="pfl">${r.map((x) => `<div><p><b>Mão ${x.n}: ${E(x.name)}</b>${x.dez ? ' · com 10' : ''}${x.de === 'fura' ? ' · furou a fila' : ''}</p>${grupos(x.jogos, 'mc', x.cor ?? -1)}</div>`).join('')}</div>` : '<p class="note">Cada mão aparece aqui quando alguém bate.</p>'); },
   hud(d) { const p = V.seats[d.i], k = p.name.toLowerCase(), t = tags[k] || {}; open(E(p.name), `<div class="hudg">${[['Mãos', p.st.h], ['Batidas', p.st.w], ['Com 10', p.st.dez], ['Pontos', p.pts]].map(([a, b]) => `<div><b>${b}</b>${a}</div>`).join('')}</div><h3>Cor da placa</h3><div class="dots">${Object.entries(TAGC).map(([c, x]) => `<button data-a="tag" data-k="${c}" data-i="${d.i}" style="background:${x}" class="${t.c === c ? 'on' : ''}" aria-label="${TAGN[c]}"></button>`).join('')}</div>${G && +d.i !== V.me ? `<button class="btn pri" data-a="kick2" data-k="${E(p.pub)}">Tirar da mesa</button>` : ''}`); },
   rank() { const s = V.seats.filter(Boolean).sort((a, b) => a.out - b.out || b.vidas - a.vidas || b.pts - a.pts), r = seasonRows(), lv = V.cfg.modo === 'livre'; open('Placar', `<table><tr><th>Jogador</th>${lv ? '' : '<th>Vidas</th>'}<th>Pontos</th><th>Batidas</th><th>Com 10</th></tr>${s.map((p) => `<tr class="${V.seats[V.me] === p ? 'hl' : ''}"><td>${E(p.name)}</td>${lv ? '' : `<td>${p.vidas}</td>`}<td>${p.pts}</td><td>${p.st.w}</td><td>${p.st.dez}</td></tr>`).join('')}</table>${r.length ? `<h3>Vitórias do mês no pife</h3><table>${r.map(([n, c]) => `<tr><td>${E(n)}</td><td>${c}</td></tr>`).join('')}</table>` : ''}`); },
   sum() { PF.rank(); },
-  cfg() { const c = G.S.cfg, f = (k, t, a, b) => `<label class="sw">${t}<input class="in" type="number" id="c${k}" data-cf="${k}" min="${a}" max="${b}" value="${c[k]}"></label>`; open('Ajustes da mesa', (G.S.phase === 'lobby' && c.modo !== 'livre' ? f('vidas', 'Vidas de cada jogador', 1, 20) : '') + f('sec', 'Segundos por jogada', 15, 180) + f('show', 'Segundos para ver as cartas no fim da mão', 5, 40)); },
+  cfg() { const c = G.S.cfg, f = (k, t, a, b) => `<label class="sw">${t}<input class="in" type="number" id="c${k}" data-cf="${k}" min="${a}" max="${b}" value="${c[k]}"></label>`; open('Ajustes da mesa', `<label class="sw">Coringa<select class="in" id="pfcc">${corOpt(c.cor || 0)}</select></label><p class="note">A troca do coringa vale a partir da próxima mão.</p>` + (G.S.phase === 'lobby' && c.modo !== 'livre' ? f('vidas', 'Vidas de cada jogador', 1, 20) : '') + f('sec', 'Segundos por jogada', 15, 180) + f('show', 'Segundos para ver as cartas no fim da mão', 5, 40)); },
   menu() { const my = V.seats[V.me], run = !['lobby', 'over'].includes(V.phase); open('Menu', `<div class="menu"><button class="btn" data-a="rank">Placar</button><button class="btn" data-a="log">Mãos jogadas</button><button class="btn" data-a="regras">Como se joga</button><button class="btn" data-a="prefs">Configurações</button>${document.fullscreenEnabled ? `<button class="btn" data-a="full">${document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'}</button>` : ''}${net ? '<button class="btn" data-a="invite">Convidar</button>' : ''}${my && run && !my.away ? '<button class="btn" data-a="off">Ficar offline</button>' : ''}</div>${G ? `<h3>Dono da mesa</h3><div class="menu">${run ? `<button class="btn" data-a="pause">${V.paused ? 'Continuar' : 'Pausar'}</button>` : ''}<button class="btn" data-a="cfg">Ajustes da mesa</button><button class="btn" data-a="kick">Tirar jogador</button></div>` : ''}<button class="btn pri" data-a="leave">${G && net ? 'Encerrar a mesa' : 'Sair da mesa'}</button>`); },
 };
 for (const [k, f] of Object.entries(PF)) { const o = A[k]; A[k] = (...a) => ehPf() ? f(...a) : o(...a); }
@@ -1524,9 +1543,11 @@ Object.assign(A, {
   jogo(d) { jogo = d.k; set('jogo', jogo); me.name = $('nm').value.trim(); lobby(); },
   pfm() { if (pfVez() === 'compra' && !V.espera) pfAct('monte'); }, pfl() { const s = pfVez(); if (s === 'compra') { if (V.lixo.length) pfAct('lixo'); } else if (s === 'descarte' && sel >= 0) A.pfd(); },
   pfd() { if (pfVez() !== 'descarte' || sel < 0) return; if (sel === V.pegou) return toast('Você acabou de pegar essa carta do lixo. Largue outra.'); pfAct('larga', sel); },
-  pfb() { const b = pfPode(); if (b) pfAct('bate', b.sobra); }, pfx() { pfDeixa = pfKey(); pfAct('deixa'); pfCtl(); }, pfa() { mao = pfArruma(mao); pfRender(); },
-  regras() { open('Como se joga pife', `<div class="reg"><p>Cada um recebe <b>9 cartas</b>. Ganha a mão quem juntar todas em jogos de três ou mais cartas e <b>bater</b>.</p><h3>Trinca</h3>${grupos([[23, 22, 21]], 'mc')}<p>Mesmo valor, com três naipes diferentes. Depois de pronta, aceita carta repetida.</p><h3>Sequência</h3>${grupos([[14, 18, 22], [42, 46, 50]], 'mc')}<p>Cartas seguidas do mesmo naipe. O Ás vale antes do 2 ou depois do K, mas a sequência não dá a volta.</p><h3>Sua vez</h3><p>Compre do monte ou pegue a última carta do lixo, depois largue uma. A carta que você pegou do lixo não pode voltar na mesma jogada.</p><h3>Bater</h3><p>Com os jogos prontos, aperte <b>BATER</b>. Se a carta do lixo fecha a sua mão, dá para <b>furar a fila</b> e bater fora da vez. Bater com <b>10 cartas</b> vale o dobro.</p><h3>Vidas</h3><p>Quem não bateu perde uma vida (ou duas). Sem vidas, está fora. No modo Livre ninguém sai: cada batida soma pontos.</p></div>`); },
+  pfb() { const b = pfPode(); if (b) pfAct('bate', b.sobra); }, pfx() { pfDeixa = pfKey(); pfAct('deixa'); pfCtl(); }, pfa() { mao = pfArruma(mao, V.cor); pfRender(); },
+  regras() { open('Como se joga pife', `<div class="reg"><p>Cada um recebe <b>9 cartas</b>. Ganha a mão quem juntar todas em jogos de três ou mais cartas e <b>bater</b>.</p><h3>Trinca</h3>${grupos([[23, 22, 21]], 'mc')}<p>Mesmo valor, com três naipes diferentes. Depois de pronta, aceita carta repetida.</p><h3>Sequência</h3>${grupos([[14, 18, 22], [42, 46, 50]], 'mc')}<p>Cartas seguidas do mesmo naipe. O Ás vale antes do 2 ou depois do K, mas a sequência não dá a volta.</p><h3>Coringa</h3><p>Depois de dar as cartas, uma é virada. O coringa é a carta <b>seguinte</b>: se virou 4♥, o coringa é o 5♥. Ele vem marcado com ★ e substitui qualquer carta, no máximo um por jogo. Também pode valer como ele mesmo. Ao criar a mesa, dá para usar todos os naipes ou jogar sem coringa.</p><h3>Sua vez</h3><p>Compre do monte ou pegue a última carta do lixo, depois largue uma. A carta que você pegou do lixo não pode voltar na mesma jogada.</p><h3>Bater</h3><p>Com os jogos prontos, aperte <b>BATER</b>. Se a carta do lixo fecha a sua mão, dá para <b>furar a fila</b> e bater fora da vez. Bater com <b>10 cartas</b> vale o dobro.</p><h3>Vidas</h3><p>Quem não bateu perde uma vida (ou duas). Sem vidas, está fora. No modo Livre ninguém sai: cada batida soma pontos.</p></div>`); },
 });
+
+document.addEventListener('change', (e) => { const x = +e.target.value; if (e.target.id === 'pfcs') { pfCor = x; set('pfcor', x); } else if (e.target.id === 'pfcc' && G?.S.jogo === 'pife') { G.S.cfg.cor = x; pfCor = x; set('pfcor', x); cast(); } });
 
 look(); lobby(); window.__kp = { get V() { return V; }, get G() { return G; } };
 }
